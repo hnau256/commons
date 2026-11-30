@@ -3,10 +3,10 @@ package org.hnau.commons.app.projector.fractal.context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
-import androidx.compose.runtime.compositionLocalOf
+import org.hnau.commons.app.projector.utils.compositionLocalOfStrict
 
 val LocalFContext: ProvidableCompositionLocal<FContext> =
-    compositionLocalOf { error("LocalFContext is not provided") }
+    compositionLocalOfStrict()
 
 @Composable
 fun FContext(
