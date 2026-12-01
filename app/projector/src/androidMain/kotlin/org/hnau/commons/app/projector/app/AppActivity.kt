@@ -10,6 +10,11 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
@@ -20,6 +25,7 @@ import kotlinx.coroutines.launch
 import org.hnau.commons.app.model.app.RootModelFactory
 import org.hnau.commons.app.model.goback.GoBackHandler
 import org.hnau.commons.app.model.theme.palette.SystemPalettes
+import org.hnau.commons.app.projector.uikit.screentype.ScreenType
 
 abstract class AppActivity<S, M, P> : ComponentActivity() {
 
@@ -56,8 +62,19 @@ abstract class AppActivity<S, M, P> : ComponentActivity() {
         )
         setContent {
             val systemBarsPadding = WindowInsets.safeDrawing.asPaddingValues()
+            val windowInfo = LocalWindowInfo.current
+            val density = LocalDensity.current
+            val screenType by remember(windowInfo, density) {
+                derivedStateOf {
+                    val width = with(density) {
+                        windowInfo.containerSize.width.toDp()
+                    }
+                    ScreenType.fromWidth(width)
+                }
+            }
             projector.Content(
                 contentPadding = systemBarsPadding,
+                screenType = screenType,
             )
         }
     }

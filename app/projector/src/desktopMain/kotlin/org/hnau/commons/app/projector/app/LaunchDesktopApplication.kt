@@ -1,6 +1,9 @@
 package org.hnau.commons.app.projector.app
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Window
@@ -13,6 +16,7 @@ import kotlinx.coroutines.SupervisorJob
 import org.hnau.commons.app.model.app.RootModelFactory
 import org.hnau.commons.app.model.app.RootModelWrapper
 import org.hnau.commons.app.model.theme.palette.SystemPalettes
+import org.hnau.commons.app.projector.uikit.screentype.ScreenType
 import kotlin.system.exitProcess
 
 fun <S, M, P> launchDesktopApplication(
@@ -45,17 +49,22 @@ fun <S, M, P> launchDesktopApplication(
     )
 
     application {
+        val windowState = rememberWindowState(
+            width = windowWidth,
+            height = windowHeight,
+        )
         Window(
             onCloseRequest = { exitApplication() },
             title = title,
-            state = rememberWindowState(
-                width = windowWidth,
-                height = windowHeight,
-            ),
+            state = windowState,
             icon = icon,
         ) {
+            val screenType by remember {
+                derivedStateOf { ScreenType.fromWidth(windowState.size.width) }
+            }
             projector.Content(
                 contentPadding = PaddingValues.Zero,
+                screenType = screenType,
             )
         }
     }

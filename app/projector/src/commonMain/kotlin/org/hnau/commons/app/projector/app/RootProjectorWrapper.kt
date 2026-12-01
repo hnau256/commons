@@ -20,6 +20,8 @@ import org.hnau.commons.app.projector.fractal.context.LocalFContext
 import org.hnau.commons.app.projector.uikit.backbutton.BackButtonHost
 import org.hnau.commons.app.projector.uikit.bubble.Content
 import org.hnau.commons.app.projector.uikit.bubble.SharedBubblesHolder
+import org.hnau.commons.app.projector.uikit.screentype.LocalScreenType
+import org.hnau.commons.app.projector.uikit.screentype.ScreenType
 import org.hnau.commons.app.projector.utils.theme.PalettesWithColorScheme
 import org.hnau.commons.app.projector.utils.theme.system
 
@@ -43,6 +45,7 @@ internal class RootProjectorWrapper<M, P>(
     @Composable
     fun Content(
         contentPadding: PaddingValues,
+        screenType: ScreenType,
     ) {
 
         val brightness: ThemeBrightness = ThemeBrightness.system
@@ -61,6 +64,7 @@ internal class RootProjectorWrapper<M, P>(
         ) {
             CompositionLocalProvider(
                 LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                LocalScreenType provides screenType,
                 LocalFContext provides FContext.createBase(
                     palettes = palettesWithColorScheme.palettes,
                 )
