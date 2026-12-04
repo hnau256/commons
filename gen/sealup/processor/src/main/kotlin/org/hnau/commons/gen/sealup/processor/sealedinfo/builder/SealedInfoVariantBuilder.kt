@@ -56,7 +56,7 @@ fun SealedInfo.Variant.Companion.create(
                     ClassKind.OBJECT -> SealedInfo.Variant.Wrapped.Pointer.Object
                     ClassKind.CLASS -> SealedInfo.Variant.Wrapped.Pointer.Class(
                         property = arguments
-                            .get<String>("wrappedValuePropertyName") { wrappedValuePropertyName }
+                            .getNotEmptyString("wrappedValuePropertyName") { wrappedValuePropertyName }
                             .ifNull { return CreateResult.Error },
                         constructors = classDeclaration
                             .takeIf { collectConstructors }
@@ -108,7 +108,7 @@ fun SealedInfo.Variant.Companion.create(
         }
 
     val wrapperIdentifier = arguments
-        .get<String>("identifier") {
+        .getNotEmptyString("identifier") {
             wrapped
                 ?.type
                 ?.declaration
@@ -122,11 +122,11 @@ fun SealedInfo.Variant.Companion.create(
         SealedInfo.Variant(
             wrapped = wrapped,
             wrapperClass = arguments
-                .get<String>("wrapperClassName") { wrapperIdentifier.replaceFirstChar(Char::uppercase) }
+                .getNotEmptyString("wrapperClassName") { wrapperIdentifier.replaceFirstChar(Char::uppercase) }
                 .ifNull { return CreateResult.Error },
             wrapperIdentifier = wrapperIdentifier,
             serialName = arguments
-                .get<String>("serialName") { wrapperIdentifier }
+                .getNotEmptyString("serialName") { wrapperIdentifier }
                 .ifNull { return CreateResult.Error },
         ),
     )

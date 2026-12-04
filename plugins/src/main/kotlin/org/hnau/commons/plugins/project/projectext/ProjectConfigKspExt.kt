@@ -53,6 +53,16 @@ internal fun Project.configureKsp(
                 }
                 task.dependsOn(Constants.kspCommonMainKotlinMetadataTaskName)
             }
+            // KSP2 tasks (KspAATask) of other targets read commonMain sources,
+            // including the generated metadata directory, but are not KotlinCompilationTask
+            tasks
+                .matching { task ->
+                    task.name.startsWith("ksp") &&
+                        task.name != Constants.kspCommonMainKotlinMetadataTaskName
+                }
+                .configureEach { task ->
+                    task.dependsOn(Constants.kspCommonMainKotlinMetadataTaskName)
+                }
             tasks.withType(AbstractCopyTask::class.java).configureEach { task ->
                 task.dependsOn(Constants.kspCommonMainKotlinMetadataTaskName)
             }

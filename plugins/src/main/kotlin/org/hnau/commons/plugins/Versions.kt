@@ -1,5 +1,6 @@
 package org.hnau.commons.plugins
 
+import com.android.build.api.dsl.CompileSdkSpec
 import org.hnau.commons.plugins.utils.versions.Aliased
 import org.hnau.commons.plugins.utils.versions.AnnotationWithProcessor
 import org.hnau.commons.plugins.utils.versions.ArtifactId
@@ -16,9 +17,21 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 internal object Versions {
 
-    // Android SDK
-    val compileSdk = 37
-    val minSdk = 23
+    object AndroidSdk {
+
+        private const val compileSdkApiLevel = 37
+        private const val compileSdkMinorApiLevel = 1
+
+        const val minSdk = 24
+
+        fun configureCompileSdk(
+            spec: CompileSdkSpec,
+        ) {
+            spec.version = spec.release(compileSdkApiLevel) {
+                minorApiLevel = compileSdkMinorApiLevel
+            }
+        }
+    }
 
     // JVM bytecode — single declaration, used for toolchain and compilerOptions
     val jvmTargetInt = 17

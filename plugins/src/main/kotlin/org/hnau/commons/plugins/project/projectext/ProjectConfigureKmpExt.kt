@@ -81,8 +81,8 @@ internal fun Project.configureKmp(
                 .getByType(KotlinMultiplatformAndroidLibraryExtension::class.java)
                 .apply {
                     namespace = config.androidNamespace
-                    compileSdk = Versions.compileSdk
-                    minSdk = Versions.minSdk
+                    compileSdk(Versions.AndroidSdk::configureCompileSdk)
+                    minSdk = Versions.AndroidSdk.minSdk
                 }
 
             if (level.withCompose) {

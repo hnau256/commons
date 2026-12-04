@@ -52,6 +52,20 @@ class AnnotationArguments(
             }
         }
     )
+
+    inline fun getNotEmptyString(
+        name: String,
+        onNoValue: () -> String?,
+    ): String? {
+        val value = get<String>(
+            name = name,
+            onNoArgument = { "" },
+        ) ?: return null
+        return when (value.isEmpty()) {
+            true -> onNoValue()
+            false -> value
+        }
+    }
 }
 
 fun KSAnnotation.arguments(

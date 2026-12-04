@@ -56,9 +56,9 @@ fun SealedInfo.Companion.create(
     val arguments = sealUpAnnotation.arguments(logger)
 
     val wrappedValuePropertyName = arguments
-        .get<String>(
+        .getNotEmptyString(
             name = "wrappedValuePropertyName",
-            onNoArgument = { "value" },
+            onNoValue = { "value" },
         )
         ?: return CreateResult.Error
 
@@ -132,9 +132,9 @@ fun SealedInfo.Companion.create(
         }
 
     val sealedInterfaceName = arguments
-        .get<String>(
+        .getNotEmptyString(
             name = "sealedInterfaceName",
-            onNoArgument = {
+            onNoValue = {
                 classDeclaration
                     .nameWithoutPackage(logger)
                     .ifNull { return CreateResult.Error }

@@ -55,9 +55,9 @@ internal fun Project.configureJvm(
                 .getByType(ApplicationExtension::class.java)
             applicationExtension.apply {
                 namespace = config.androidNamespace
-                compileSdk = Versions.compileSdk
+                compileSdk(Versions.AndroidSdk::configureCompileSdk)
                 defaultConfig {
-                    minSdk = Versions.minSdk
+                    minSdk = Versions.AndroidSdk.minSdk
                 }
                 compileOptions {
                     val javaVersion = JavaVersion.toVersion(Versions.jvmTargetInt)

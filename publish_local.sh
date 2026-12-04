@@ -50,6 +50,11 @@ echo "--- Phase 1: bootstrap — publish plugins at ${new_version} (via old plug
 
 # Phase 2 prep: comment out and raise 'pluginVersion' to the new version so the
 # full build resolves the new plugins.
+#
+# Note: plugins published in phase 1 were built by the OLD plugins, so their own
+# dependencies (AGP, Kotlin Gradle plugin, Compose plugin, KSP, ...) still have the
+# OLD versions. Phase 1b republishes the plugins via the phase-1 plugins so that
+# the new versions from Version.kt end up on the build classpath of phase 2.
 cat > "$VERSION_FILE" <<EOF
 version=${new_version}
 
@@ -59,6 +64,9 @@ version=${new_version}
 # and you need to bootstrap with an older published version
 # pluginVersion=${new_version}
 EOF
+
+echo "--- Phase 1b: re-bootstrap — republish plugins at ${new_version} (via plugins ${new_version})"
+./gradlew "$PLUGINS_TASK"
 
 echo "--- Phase 2: full publish at ${new_version}"
 ./gradlew publishToMavenLocal
