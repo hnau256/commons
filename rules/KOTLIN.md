@@ -114,6 +114,8 @@ class User private constructor(val name: String) {
 - В `fold` каждая ветка должна быть осмысленной; `null`/`Unit` только ради исчерпываемости — сигнал пересмотреть модель.
 - Если на участке нужен только один вариант, скорее всего, туда должен приходить более узкий тип.
 - `if` разрешён для управления потоком: ранний выход, циклы, `require`, Compose-присутствие.
+- Для раннего выхода `if`/guard clause лучше, чем `fold*`: `fold*` выбирает значение, `if` управляет потоком.
+- Тело `if`/`else` всегда в фигурных скобках, даже для одной строки.
 - `when` по своим `sealed`/`enum` запрещён.
 - `is`, `as`, `as?` запрещены.
 - `castOrNull`/`castOrElse`/`castOrThrow` запрещены как замена ветвлению: это `when` с одним вариантом и `else`, новый вариант не подсвечивается.
@@ -123,7 +125,11 @@ class User private constructor(val name: String) {
 
 **Плохо:**
 ```kotlin
-val color = if (selected) activeColor else inactiveColor
+val color = if (selected) {
+    activeColor
+} else {
+    inactiveColor
+}
 ```
 
 **Хорошо:**
@@ -192,10 +198,35 @@ val clickedOrNull: Clicked? = event.fold(
 - на этот участок должен приходить более узкий тип;
 - либо поведение должно жить в самом `sealed`-типе, а не в месте вызова.
 
+**Плохо:**
+```kotlin
+valueOrNull.foldNullable(
+    ifNull = { return },
+    ifNotNull = { value -> value },
+)
+```
+
+**Плохо:**
+```kotlin
+if (valueOrNull != null) {
+    use(valueOrNull.someProperty)
+}
+```
+
 **Хорошо:**
 ```kotlin
-if (!enabled) return this
-if (items.isEmpty()) return emptyList()
+val value = valueOrNull ?: return
+use(value.someProperty)
+```
+
+**Хорошо:**
+```kotlin
+if (!enabled) {
+    return this
+}
+if (items.isEmpty()) {
+    return emptyList()
+}
 if (visible) {
     Text("Hello")
 }
@@ -221,6 +252,8 @@ operator fun RGBABytes.get(index: Int): UByte = when (index) {
 - Nullable — для локальной необязательности.
 - Если отсутствие значения часть домена — `Option`/`Either`/`Result`.
 - `!!` запрещён.
+- Не полагаться на smart cast: после проверки явно присваивать в локальную переменную или использовать `?: return`.
+- Если нужен только выход при `null` — `val value = valueOrNull ?: return`.
 - `?:` — только тривиальный fallback.
 - `?.let` — только «преобразовать, если есть», без `else`.
 - `if (x == null) ... else ...` для выбора значения запрещён.
@@ -250,7 +283,11 @@ val title = userOrNull?.let(User::displayName)
 
 **Плохо:**
 ```kotlin
-val title = if (user == null) "anonymous" else user.name
+val title = if (user == null) {
+    "anonymous"
+} else {
+    user.name
+}
 ```
 
 **Хорошо:**
@@ -295,8 +332,12 @@ fun parseAge(raw: String): Either<Error, Age> = either {
 **Плохо:**
 ```kotlin
 fun createUser(name: String?, age: Int?): User? {
-    if (name == null) return null
-    if (age == null) return null
+    if (name == null) {
+        return null
+    }
+    if (age == null) {
+        return null
+    }
     return User(name, age)
 }
 ```
@@ -436,8 +477,40 @@ fold(
 - Комментируется только «почему», не «что» и не «как».
 - Закомментированный код, баннеры и `TODO` без контекста запрещены.
 - Сложный код упрощается: переименовать, вынести, разбить.
+- Уменьшай вложенность: ранний выход через `if`/guard clause предпочтительнее глубокой вложенности.
+- Ранний выход — через `if`, а не через `fold*`.
+- Не оборачивай весь метод в `if`, если можно выйти в начале.
 - По умолчанию — строгое типобезопасное решение.
 - Ослабление строгости — редкое исключение с причиной.
+
+**Плохо:**
+```kotlin
+fun process(items: List<Item>): Result {
+    if (items.isNotEmpty()) {
+        val item = items.first()
+        if (item.isValid) {
+            return Result.Success(item)
+        }
+    }
+    return Result.Empty
+}
+```
+
+**Хорошо:**
+```kotlin
+fun process(items: List<Item>): Result {
+    if (items.isEmpty()) {
+        return Result.Empty
+    }
+
+    val item = items.first()
+    if (!item.isValid) {
+        return Result.Invalid(item)
+    }
+
+    return Result.Success(item)
+}
+```
 
 **Плохо:**
 ```kotlin
@@ -448,13 +521,19 @@ counter++
 **Хорошо:**
 ```kotlin
 // Сервер возвращает 0 для неизвестного id.
-if (id == 0) return null
+if (id == 0) {
+    return null
+}
 ```
 
 **Плохо:**
 ```kotlin
 // Проверяем, что пользователь не null, иначе возвращаем null
-val name = if (user == null) null else user.name
+val name = if (user == null) {
+    null
+} else {
+    user.name
+}
 ```
 
 **Хорошо:**
@@ -842,3 +921,6 @@ inline fun <R> LayoutDirection.fold(
 20. Повторяющийся паттерн — кодогенерация.
 21. Комментарии — только «почему».
 22. Лямбды заменены на ссылки на функции, где возможно.
+23. Вложенность уменьшена ранними выходами через `if`, а не через `fold*`.
+24. Тело `if`/`else` всегда в фигурных скобках.
+25. Нет опоры на smart cast: после проверки — явное присваивание или `?: return`.
