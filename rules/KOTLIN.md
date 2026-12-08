@@ -2,7 +2,7 @@
 
 Документ для людей и агентов. Применим к любому Kotlin-коду.
 
-Если проект использует `commons`, действует раздел «Использование `commons`». Внутренние правила самого репозитория — в `../AGENTS.md`, правила KMP-приложений — в `KMP_APP.md`.
+Если проект использует `commons`, действует раздел «Использование `commons`».
 
 Примеры помечены словами **Плохо** и **Хорошо**.
 
@@ -373,6 +373,47 @@ fun create(name: String): Either<Error, User> = either {
 check(state != State.Closed) { "Invariant violated: write to closed state" }
 ```
 
+### Raise-билдеры
+
+- `either {}` / `Raise` — по умолчанию для ожидаемых ошибок.
+- Свой raise-билдер нужен, когда появляется доменный DSL: несколько `bind`-перегрузок, накопление состояния или возврат доменного типа вместо `Either`.
+- Билдер — тонкая обёртка над `Raise<E>`: делегирует `raise`, не содержит бизнес-логики.
+- `bind`/`ensure` снабжаются `contract`, чтобы компилятор знал инвариант.
+- Если inline-билдер обращается к конструктору, конструктор — `@PublishedApi internal`.
+- `recover`/`either` преобразует `raise` в доменный результат.
+- Для generic `bind` вне конкретного билдера — `context(raise: SingletonRaise<E>)`.
+- В билдере не бросаются исключения и не возвращается `null`; ошибка — это `raise`.
+- Не плодить билдеры: один на доменную задачу.
+
+```kotlin
+class ValidationRaise @PublishedApi internal constructor(
+    private val raise: Raise<Error>,
+) : Raise<Error> by raise {
+
+    fun ensure(condition: Boolean) {
+        contract { returns() implies condition }
+        if (!condition) raise(Error.Invalid)
+    }
+
+    fun <A> A?.bind(): A {
+        contract { returns() implies (this@bind != null) }
+        return this ?: raise(Error.Missing)
+    }
+}
+
+inline fun <A> validate(
+    block: ValidationRaise.() -> A,
+): Either<Error, A> {
+    contract { callsInPlace(block, InvocationKind.AT_MOST_ONCE) }
+    return either {
+        val raise = ValidationRaise(this)
+        raise.block()
+    }
+}
+```
+
+`contract` в `bind`/`ensure` — низкоуровневый инструмент билдера. В обычном коде после проверки всё равно явно присваивай значение, а не полагайся на smart cast.
+
 ---
 
 ## 5. Данные, чистота и зависимости
@@ -545,7 +586,7 @@ val name = userOrNull?.let(User::name)
 
 # Использование `commons`
 
-Правила для проектов, где подключён `commons`. Классический пример — `PinFin`. Внутренние ограничения самого репозитория — в `../AGENTS.md`.
+Правила для проектов, где подключён `commons`.
 
 ---
 
@@ -834,6 +875,38 @@ fun createUser(name: String?, age: Int?): Either<Error, User> = either {
 }
 ```
 
+В `commons` этот же паттерн используется в `editable {}` для доменного состояния `Editable`:
+
+```kotlin
+sealed interface Editable<out T> {
+    data object Incorrect : Editable<Nothing>
+    data class Value<out T>(
+        val value: T,
+        val changed: Boolean,
+    ) : Editable<T>
+}
+```
+
+- `editable {}` делегирует `Raise<Editable.Incorrect>`;
+- `bind` определён для `Editable`, `Option` и nullable;
+- `ensure` и `bind` используют `contract`;
+- `recover` превращает `raise` в `Editable.Incorrect`;
+- факт изменения накапливается внутри билдера и попадает в `Value.changed`;
+- `context(raise: SingletonRaise<E>)` даёт generic `bind` вне конкретного билдера.
+
+```kotlin
+val user: Editable<User> = editable {
+    User(
+        name = nameOrNull.bind(),
+        age = ageOrNone.bind(),
+    )
+}
+```
+
+Где `nameOrNull: String?`, `ageOrNone: Option<Int>`. Если любой `bind()` не проходит, результат — `Editable.Incorrect`. Иначе — `Editable.Value` с накопленным `changed`.
+
+Это тот же паттерн, что `ValidationRaise` выше: тонкая обёртка над `Raise`, доменные `bind`, контракты и преобразование ошибки в доменный результат.
+
 ---
 
 ## 4. Внешние `sealed` и `enum`
@@ -926,3 +999,4 @@ inline fun <R> LayoutDirection.fold(
 23. Вложенность уменьшена ранними выходами через `if`, а не через `fold*`.
 24. Тело `if`/`else` всегда в фигурных скобках.
 25. Нет опоры на smart cast: после проверки — явное присваивание или `?: return`.
+26. Свой raise-билдер — только для доменного DSL; делегирует `Raise`, использует `contract` и `recover`.
