@@ -1,92 +1,37 @@
 # Правила написания Kotlin-кода
 
-Документ обязателен для людей и агентов.
+Документ для людей и агентов. Применим к любому Kotlin-коду.
 
-Состоит из двух частей:
+Если проект использует `commons`, действует раздел «Использование `commons`». Внутренние правила самого репозитория — в `COMMONS_DEV.md`, правила KMP-приложений — в `KMP_APP.md`.
 
-- **Часть I. Философия и принципы** — применимы к любому Kotlin-коду, даже если `commons` не подключён.
-- **Часть II. Реализация принципов с помощью `commons`** — конкретные API, инфраструктура и правила репозитория.
-
-Ключевые слова:
-
-- **ОБЯЗАТЕЛЬНО** / **ЗАПРЕЩЕНО** — нарушение считается ошибкой.
-- **СЛЕДУЕТ** — отклонение допустимо только с обоснованием в ревью.
-- **МОЖНО** — разрешённый вариант.
+Примеры помечены словами **Плохо** и **Хорошо**.
 
 ---
 
-# Часть I. Философия и принципы
+# Принципы
 
-## 0. Сводка принципов
+## 1. Корректность — ответственность компилятора
 
-1. Ответственность за корректность несёт компилятор, а не runtime-проверки.
-2. Код должен быть невозможно использовать некорректно.
-3. Объекты валидны с момента создания, без двухфазной инициализации.
-4. Сущности не зависят от контекста использования.
-5. Состояние моделируется типом, а не флагами.
-6. Доменные примитивы и единицы измерения оборачиваются в `value class`.
-7. Ветвление — по вариантам типа, а не по `is`/`as`/`if`/`when`.
-8. Nullable — только для локальной необязательности; `!!` запрещён.
-9. Ожидаемые ошибки — в типе результата, исключения — только для программных ошибок.
-10. Ошибки содержат контекст; молчаливые деградации запрещены.
-11. Parse, don't validate: валидация на входе, дальше доверие типу.
-12. Инварианты проверяются на границе через `require`/`check`/`error` и фабрики.
-13. Многошаговая валидация — через `Raise`/`bind`, а не цепочку `if`.
-14. Иммутабельность и чистые функции; мутации изолированы.
-15. NonEmpty-коллекции там, где пустота невозможна по домену.
-16. Побочные эффекты (время, ID, IO) передаются как зависимости.
-17. Данные без состояния — `data object`.
-18. Простые функции и свойства — с expression body.
-19. Именование отражает результат и единицы (`OrNull`, `OrNone`, `OrThrow`, `Px`, `Raw`).
-20. Расширения группируются в `XxxExt.kt`; парсеры, мапперы и фабрики — в `companion object`.
-21. Операторы доменных типов используются, когда это делает код естественнее.
-22. Видимость минимальная: `private`/`internal` по умолчанию.
-23. Ссылки на функции предпочтительнее лямбд при совпадении сигнатур.
-24. Устаревший API помечается `@Deprecated(level = ERROR)`.
-25. Границы API строгие: приватные конструкторы, фабрики, контракты.
-26. Комментарии — только «почему», не «что» и не «как».
-27. Сложный код упрощается, а не комментируется.
-28. Строгость по умолчанию; ослабление — редкое исключение с причиной.
+- Инварианты выражаются типами, а не документацией.
+- Невозможные состояния не должны быть выразимы.
+- Поле, имеющее смысл только в одном варианте, должно жить в этом варианте.
+- Флаг, который вычисляется из другого поля, не хранится.
+- Если все варианты `sealed` хранят одно и то же поле, оно выносится во внешний `data class`, а `sealed` описывает только различие.
+- Объект валиден сразу после создания, без двухфазной инициализации.
+- API не должно позволять использовать себя неправильно.
+- Защитный код для ограничений, уже гарантированных типами, запрещён.
 
-## 0.1. Ответственность за корректность несёт компилятор
-
-Ошибки в логике должны приводить к ошибке компиляции, а не к runtime-ошибке.
-
-- Ограничения и инварианты выражаются типами, а не документацией и не runtime-проверками.
-- Невозможные состояния должны быть невыразимыми.
-- Если ограничение можно проверить компилятором — это нужно сделать.
-- Защитный код для ограничений, уже гарантированных типами, **ЗАПРЕЩЁН**.
-
-## 0.2. Код невозможно использовать некорректно
-
-Структура API сама предотвращает неправильное использование, без «договорённостей».
-
-- Публичный API не позволяет создать объект в невалидном состоянии.
-- Нет двухфазной инициализации: «создать, потом заполнить/провалидировать».
-- Функция обрабатывает все варианты входа, которые допускает её тип.
-- Если API можно использовать неправильно — это дефект API, а не пользователя.
-
-## 1. Состояние моделируется типом, а не флагами
-
-**ОБЯЗАТЕЛЬНО** описывать взаимоисключающие состояния через `sealed`/`enum`.
-
-**ЗАПРЕЩЕНО** кодировать состояние:
-
-- набором `Boolean`-флагов;
-- строковыми константами;
-- магическими числами;
-- nullable-полями, которые имеют смысл только в части состояний;
-- комбинациями флагов, часть которых невозможна.
-
+**Плохо:**
 ```kotlin
-// Плохо: возможны невозможные состояния
 data class Request(
     val isLoading: Boolean,
     val value: String?,
     val error: Throwable?,
 )
+```
 
-// Хорошо: возможны ровно три состояния
+**Хорошо:**
+```kotlin
 sealed interface Request {
     data object Loading : Request
     data class Ready(val value: String) : Request
@@ -94,233 +39,376 @@ sealed interface Request {
 }
 ```
 
-Следствия:
-
-- доменное состояние — отдельный `enum`/`sealed`, а не `Boolean`;
-- варианты без данных — `data object`;
-- разные структуры данных у вариантов — `sealed`;
-- одинаковая структура и только набор состояний — `enum`;
-- данные, существующие только в одном состоянии, лежат в этом варианте;
-- невалидное состояние должно быть невозможно выразить типом.
-
-## 2. Доменные примитивы оборачиваются в value class
-
-**СЛЕДУЕТ** заводить `@JvmInline value class` для единиц измерения, идентификаторов, ограниченных диапазонов и других значений с инвариантом.
-
+**Плохо:**
 ```kotlin
-@JvmInline
-value class Tone private constructor(
-    val raw: Double,
-) {
+data class PaymentMethod(
+    val isCard: Boolean,
+    val cardNumber: String?,
+    val iban: String?,
+)
+```
+
+Здесь `isCard = true` не запрещает `iban`, а `isCard = false` не запрещает `cardNumber`. Валидны только два состояния из четырёх.
+
+**Хорошо:**
+```kotlin
+sealed interface PaymentMethod {
+    data class Card(val number: CardNumber) : PaymentMethod
+    data class BankAccount(val iban: Iban) : PaymentMethod
+}
+```
+
+**Общие поля вариантов**
+
+**Плохо:**
+```kotlin
+sealed interface Page<T> {
+    data class Last<T>(val items: List<T>) : Page<T>
+    data class More<T>(val items: List<T>, val nextCursor: Cursor) : Page<T>
+}
+```
+
+Оба варианта повторяют `items`. Если поле есть во всех вариантах, это уже не различие вариантов, а общие данные.
+
+**Хорошо:**
+```kotlin
+data class Page<T>(
+    val items: List<T>,
+    val continuation: PageContinuation,
+)
+
+sealed interface PageContinuation {
+    data object Last : PageContinuation
+    data class More(val nextCursor: Cursor) : PageContinuation
+}
+```
+
+**Плохо:**
+```kotlin
+class User {
+    var name: String? = null
+    fun validate() = ...
+}
+```
+
+**Хорошо:**
+```kotlin
+class User private constructor(val name: String) {
     companion object {
-        fun create(raw: Double): Tone {
-            require(raw in 0.0..100.0) { "Tone must be in 0..100, got $raw" }
-            return Tone(raw)
+        fun create(name: String): Either<Error, User> = either {
+            val normalized = name.trim()
+            ensure(normalized.isNotEmpty()) { Error.EmptyName }
+            User(normalized)
         }
     }
 }
 ```
 
-Правила:
+Ожидаемая невалидность возвращается как ошибка. Исключение не бросается.
 
-- приватный конструктор, если есть валидация;
-- публичная фабрика `create` / `from...` / `of...`;
-- валидация в конструкторе или фабрике, а не в местах использования;
-- имя отражает единицы измерения: `DistancePx`, `DurationMillis`, `Tone`, `Chroma`;
-- не оборачивать всё подряд: value class нужен, когда есть инвариант, единицы или риск перепутать значения;
-- **ЗАПРЕЩЕНО** передавать сырые `Int`/`Float`/`Double`/`Long` там, где уже есть доменный тип с единицами или инвариантом;
-- сырое значение доступно только через явное имя (`raw`, `value`) и не должно протекать через публичный API без причины.
+---
 
-## 3. Ветвление — по вариантам, а не по проверкам типов
+## 2. Ветвление — по вариантам, а не по проверкам типов
 
-Значение выбирается через исчерпывающую свёртку (`fold`) по вариантам типа.
+- Выбор значения — только через исчерпывающую свёртку (`fold`).
+- В `fold` каждая ветка должна быть осмысленной; `null`/`Unit` только ради исчерпываемости — сигнал пересмотреть модель.
+- Если на участке нужен только один вариант, скорее всего, туда должен приходить более узкий тип.
+- `if` разрешён для управления потоком: ранний выход, циклы, `require`, Compose-присутствие.
+- `when` по своим `sealed`/`enum` запрещён.
+- `is`, `as`, `as?` запрещены.
+- `castOrNull`/`castOrElse`/`castOrThrow` запрещены как замена ветвлению: это `when` с одним вариантом и `else`, новый вариант не подсвечивается.
+- Приведение типов — только на границе (парсинг/десериализация) через парсер или маппер, возвращающий `Either`.
+- `when` должен быть исчерпывающим; `else` не закрывает будущие варианты.
+- Для `Boolean` и nullable — тоже свёртка, а не `if`.
 
-**ЗАПРЕЩЕНО** использовать для выбора значения:
-
-- `if (cond) a else b`;
-- `when` по `sealed`/`enum`;
-- `is`, `as`, `as?`;
-- `?:` с нетривиальным блоком;
-- `if / else if / else`.
-
-Принцип не зависит от библиотеки: если в проекте нет `commons`, нужна своя функция-свёртка с исчерпывающим `when` внутри.
-
+**Плохо:**
 ```kotlin
-sealed interface Status {
-    data object Loading : Status
-    data class Ready(val value: String) : Status
-}
-
-fun <R> Status.fold(
-    ifLoading: () -> R,
-    ifReady: (String) -> R,
-): R = when (this) {
-    Status.Loading -> ifLoading()
-    is Status.Ready -> ifReady(value)
-}
-```
-
-Снаружи — только `fold`:
-
-```kotlin
-val text = status.fold(
-    ifLoading = { "Loading..." },
-    ifReady = { value -> value },
-)
-```
-
-### 3.1. Выбор значения и управление потоком
-
-- **Выбор значения** — всегда через `fold`-функции.
-- **Управление потоком выполнения** — `if` разрешён: ранний выход, `break`, `continue`, `require`/`check`, Compose-присутствие.
-
-```kotlin
-// Управление потоком — можно
-if (!enabled) return this
-if (visible) {
-    Text("Hello")
-}
-
-// Выбор значения — нельзя
 val color = if (selected) activeColor else inactiveColor
+```
 
-// Выбор значения — нужно
+**Хорошо:**
+```kotlin
 val color = selected.foldBoolean(
     ifTrue = { activeColor },
     ifFalse = { inactiveColor },
 )
 ```
 
-### 3.2. Исчерпываемость
-
-**ЗАПРЕЩЕНО**:
-
-- `when` по `sealed`/`enum` с `else`;
-- `else ->` как способ «закрыть» будущие варианты;
-- `when` по `sealed`/`enum`, покрывающий не все варианты;
-- `when` как statement по `sealed`/`enum` — новый вариант останется незамеченным.
-
-Любое ветвление по вариантам должно ломать компиляцию при добавлении нового варианта.
-
-## 4. Nullability и отсутствие значения
-
-- Nullable допустим для локальных, необязательных значений.
-- Если отсутствие значения является частью доменной модели или протокола — **СЛЕДУЕТ** использовать `Option`/`Either`/`Result`, а не `null`.
-- **ЗАПРЕЩЕНО** `!!`.
-- **ЗАПРЕЩЕНО** `if (x == null) ... else ...` для выбора значения.
-- `?:` разрешён только для тривиального fallback: `return`, `throw`, `error(...)`, литерал, константа.
-- `?.let` разрешён как «преобразовать, если значение есть», без `else`.
-
+**Плохо:**
 ```kotlin
-// Можно
-val index = items.indexOf(item).takeIf { it >= 0 } ?: return
-val title = userOrNull?.let(User::displayName)
+val opposite = when (side) {
+    Side.Start -> Side.End
+    Side.Top -> Side.Bottom
+    ...
+}
+```
 
-// Нельзя
+**Хорошо:**
+```kotlin
+val opposite = side.fold(
+    ifStart = { Side.End },
+    ifTop = { Side.Bottom },
+    ifEnd = { Side.Start },
+    ifBottom = { Side.Top },
+)
+```
+
+**Плохо:**
+```kotlin
+if (value is Foo) { ... }
+val foo = value as Foo
+val foo = value as? Foo
+
+val foo = value.castOrNull<Foo>() ?: return
+val foo = value.castOrElse { error("Expected Foo, got $value") }
+val foo = value.castOrThrow<Foo>()
+```
+
+**Хорошо:**
+```kotlin
+sealed interface Event {
+    data class Clicked(val x: Int) : Event
+    data class Typed(val text: String) : Event
+}
+
+val description = event.fold(
+    ifClicked = { clicked -> "click at ${clicked.x}" },
+    ifTyped = { typed -> "text: ${typed.text}" },
+)
+```
+
+Все варианты участвуют в результате. При добавлении `Event.Scrolled` компилятор потребует обработать новый вариант.
+
+**Запах:**
+```kotlin
+val clickedOrNull: Clicked? = event.fold(
+    ifClicked = ::it,
+    ifTyped = { null },
+)
+```
+
+Если ветка возвращает `null` или `Unit` только чтобы `fold` сошёлся, вероятно, модель выбрана неверно:
+
+- на этот участок должен приходить более узкий тип;
+- либо поведение должно жить в самом `sealed`-типе, а не в месте вызова.
+
+**Хорошо:**
+```kotlin
+if (!enabled) return this
+if (items.isEmpty()) return emptyList()
+if (visible) {
+    Text("Hello")
+}
+```
+
+`when { ... }` допустим для 3+ взаимно исключающих условий и для value-based диспетчеризации:
+
+**Хорошо:**
+```kotlin
+operator fun RGBABytes.get(index: Int): UByte = when (index) {
+    0 -> r
+    1 -> g
+    2 -> b
+    3 -> a
+    else -> throw IndexOutOfBoundsException(...)
+}
+```
+
+---
+
+## 3. Nullable и отсутствие значения
+
+- Nullable — для локальной необязательности.
+- Если отсутствие значения часть домена — `Option`/`Either`/`Result`.
+- `!!` запрещён.
+- `?:` — только тривиальный fallback.
+- `?.let` — только «преобразовать, если есть», без `else`.
+- `if (x == null) ... else ...` для выбора значения запрещён.
+
+**Плохо:**
+```kotlin
 val result = value ?: run {
     log("missing")
     createDefault()
 }
 ```
 
-## 5. Ошибки, инварианты и валидация
-
-- Ожидаемые ошибки — часть возвращаемого типа (`Result`, `Either`, `Option`), а не исключения.
-- Исключения — только для программных ошибок и невозможных состояний.
-- Инварианты проверяются на границе: в конструкторе, фабрике, парсере.
-- Для проверки предусловий — `require`; для состояния объекта — `check`; для невозможного — `error`.
-- Если валидирующих проверок много, **СЛЕДУЕТ** использовать `Raise`/`bind`-подход, а не цепочку `if`.
-- Контракты (`contract { returns() implies ... }`) использовать, чтобы компилятор понимал инварианты после проверки.
-- Отсутствие обязательной инфраструктуры должно падать сразу и с понятным сообщением, а не возвращать `null`.
-- Ошибка должна содержать контекст: что именно не так и где это произошло.
-- **ЗАПРЕЩЕНЫ** молчаливые деградации: возврат `null`, пустого значения или «дефолта» при невалидных данных.
-- **Parse, don't validate**: невалидные данные преобразуются в доменный тип на входе; дальше код доверяет типу и не перепроверяет его.
-- **ЗАПРЕЩЁН** защитный код для ограничений, уже гарантированных типами.
-
-## 6. Иммутабельность и данные
-
-- **СЛЕДУЕТ** использовать `val`, `data class`, `copy`.
-- `var` допустим только для локального состояния, кэшей и mutable-обёрток.
-- Модели и снапшоты — иммутабельные `data class`.
-- Варианты без данных — `data object`, а не `object` без причины.
-- Изменяемое состояние инкапсулируется в отдельном типе (`StateFlow`, `MutableAccessor`, `ModelSavableDelegate`), а не размазывается по коду.
-- Публичные модели не должны позволять создать себя в невалидном состоянии.
-- Сериализуемые модели — отдельный слой представления: сериализация не должна диктовать доменные инварианты.
-- Коллекции в публичных моделях не должны быть изменяемыми снаружи.
-- В домене, где пустота невозможна, **СЛЕДУЕТ** использовать `NonEmptyList`/`NonEmptySet`, а не `List`/`Set` с runtime-проверками.
-
-### 6.1. Чистота и побочные эффекты
-
-- Бизнес-логика — чистые преобразования без побочных эффектов.
-- Предпочитать композицию функций последовательности мутаций.
-- Мутации изолируются в чётко определённых местах: `MutableStateFlow`, `MutableAccessor`, слой хранения.
-- Время, генерация ID, сеть, БД и файлы передаются как зависимости, а не вызываются внутри бизнес-логики.
-- Функция, зависящая от внешнего мира, должна получать это явно через аргумент или зависимость.
-
+**Хорошо:**
 ```kotlin
-// Плохо: логика зависит от системных часов
+val result = value.ifNull {
+    log("missing")
+    createDefault()
+}
+```
+
+**Хорошо:**
+```kotlin
+val index = items.indexOf(item).takeIf { it >= 0 } ?: return
+val max = items.maxOfOrNull(Selector::value) ?: 0
+val title = userOrNull?.let(User::displayName)
+```
+
+**Плохо:**
+```kotlin
+val title = if (user == null) "anonymous" else user.name
+```
+
+**Хорошо:**
+```kotlin
+val title = userOrNull.foldNullable(
+    ifNull = { "anonymous" },
+    ifNotNull = { user -> user.name },
+)
+```
+
+---
+
+## 4. Ошибки и валидация
+
+- Ожидаемые ошибки — в типе результата (`Result`, `Either`, `Option`), а не в исключениях.
+- Невалидный ввод и внешние данные возвращаются как ошибка, а не через `require`/`check`.
+- Исключения — только для программных ошибок и невозможных состояний.
+- `require`/`check`/`error` допустимы только когда нарушение означает баг в коде, а не ожидаемую невалидность.
+- Ошибка содержит контекст: что не так и где.
+- Молчаливые деградации (`null`, пустое значение, «дефолт» при невалидных данных) запрещены.
+- Валидация — на входе: **parse, don't validate**.
+- Многошаговые проверки — `Raise`/`bind`, а не цепочка `if`.
+- Обязательная инфраструктура падает сразу и понятно.
+
+**Плохо:**
+```kotlin
+fun parseAge(raw: String): Int? =
+    raw.toIntOrNull()
+```
+
+**Хорошо:**
+```kotlin
+fun parseAge(raw: String): Either<Error, Age> = either {
+    val value = raw
+        .toIntOrNull()
+        .toEither { Error("Age must be a number: $raw") }
+        .bind()
+    Age.create(value)
+}
+```
+
+**Плохо:**
+```kotlin
+fun createUser(name: String?, age: Int?): User? {
+    if (name == null) return null
+    if (age == null) return null
+    return User(name, age)
+}
+```
+
+**Хорошо:**
+```kotlin
+fun createUser(name: String?, age: Int?): Either<Error, User> = either {
+    User(
+        name = name.bind(),
+        age = age.bind(),
+    )
+}
+```
+
+**Плохо:**
+```kotlin
+fun create(name: String): User {
+    require(name.isNotBlank())
+    return User(name)
+}
+```
+
+**Хорошо:**
+```kotlin
+fun create(name: String): Either<Error, User> = either {
+    ensure(name.isNotBlank()) { Error.EmptyName }
+    User(name)
+}
+```
+
+**Хорошо, только для программной ошибки:**
+```kotlin
+check(state != State.Closed) { "Invariant violated: write to closed state" }
+```
+
+---
+
+## 5. Данные, чистота и зависимости
+
+- `val`, `data class`, `copy`; `var` — только локально.
+- Варианты без данных — `data object`.
+- Публичные коллекции неизменяемы снаружи.
+- Пустота невозможна по домену → `NonEmptyList`/`NonEmptySet`.
+- Мутации изолированы в `StateFlow` и других mutable-обёртках, а не размазаны по коду.
+- Бизнес-логика — чистые функции и композиция.
+- Время, ID, IO передаются как зависимости.
+
+**Плохо:**
+```kotlin
 fun isExpired(token: Token): Boolean =
     token.expiresAt < Clock.System.now()
-
-// Хорошо: время — зависимость
-fun isExpired(
-    token: Token,
-    now: Instant,
-): Boolean = token.expiresAt < now
 ```
 
-### 6.2. Независимость от контекста использования
-
-- Реализация не должна знать, в каком сценарии её вызовут.
-- Сущности проектируются в терминах домена, а не конкретного экрана или вызова.
-- Нет предположений о «типичном» сценарии использования.
-- Код остаётся корректным независимо от контекста.
-
-## 7. API, именование и структура
-
-### 7.1. Именование
-
-**СЛЕДУЕТ** придерживаться суффиксов:
-
-- `...OrNull` — nullable-результат;
-- `...OrNone` — `Option`;
-- `...OrElse` — значение с fallback;
-- `...OrThrow` — значение или исключение;
-- `...Px`, `...Dp`, `...Millis` — единицы измерения;
-- `...Raw` — сырое значение внутри value class;
-- `create`, `from`, `calcDefault` — фабрики.
-
-Имена должны читаться в местах вызова. Не сокращать до непонятных аббревиатур.
-
-### 7.2. Расширения и `companion object`
-
-- Расширения — основной способ добавлять поведение к чужим типам.
-- Расширения группируются по теме в файлах `XxxExt.kt`.
-- Публичные расширения не должны конфликтовать по смыслу с членами типа.
-- Фабрики можно объявлять как расширения `Companion`.
-- Парсеры, мапперы, константы и фабрики, логически принадлежащие типу, хранятся в его `companion object`.
-- **ЗАПРЕЩЕНО** создавать отдельные utility-функции, если операция является частью контракта типа.
-
+**Хорошо:**
 ```kotlin
-fun Tone.Companion.lerp(
-    start: Tone,
-    stop: Tone,
-    fraction: Double,
-): Tone = ...
+fun isExpired(token: Token, now: Instant): Boolean =
+    token.expiresAt < now
 ```
 
-### 7.3. Функции и свойства
+**Плохо:**
+```kotlin
+data class Group(
+    val members: List<User>,
+)
+```
 
-- Простые функции и свойства — с expression body (`= ...`).
-- Сложные — с блоком и ранними возвратами.
-- Порядок аргументов и параметров должен быть единым по проекту.
-- Именованные аргументы обязательны, если аргументов больше одного или они одного типа.
-- Trailing comma обязательна в многострочных вызовах и объявлениях.
+**Хорошо:**
+```kotlin
+data class Group(
+    val members: NonEmptyList<User>,
+)
+```
 
-### 7.4. Ссылки на функции
+---
 
-**СЛЕДУЕТ** передавать ссылку на функцию вместо лямбды, если сигнатура совпадает:
+## 6. API, именование и структура
 
+- Доменные примитивы — `@JvmInline value class`.
+- Публичный API не принимает сырые `Int`/`Float`/`Double` вместо доменного типа.
+- Простые функции и свойства — expression body.
+- Именованные аргументы и trailing comma — обязательны.
+- Ссылки на функции предпочтительнее лямбд при совпадении сигнатур.
+- Расширения — в `XxxExt.kt`.
+- Парсеры, мапперы, константы и фабрики — в `companion object`.
+- Операторы — только для естественных доменных операций.
+- Видимость минимальная: `private`/`internal` по умолчанию.
+- Устаревший API — `@Deprecated(level = ERROR)`.
+
+**Хорошо:**
+```kotlin
+@JvmInline
+value class Tone private constructor(val raw: Double) {
+    companion object {
+        fun create(raw: Double): Either<Error, Tone> = either {
+            ensure(raw in 0.0..100.0) { Error.ToneOutOfRange(raw) }
+            Tone(raw)
+        }
+    }
+}
+```
+
+**Плохо:**
+```kotlin
+fun plus(a: Amount, b: Amount): Amount
+```
+
+**Хорошо:**
+```kotlin
+operator fun Amount.plus(other: Amount): Amount
+```
+
+**Хорошо:**
 ```kotlin
 map(User::displayName)
 fold(
@@ -329,125 +417,91 @@ fold(
 )
 ```
 
-Не использовать ссылку, если нужно переставить/игнорировать аргументы или лямбда читается лучше.
+Именование:
 
-### 7.5. Устаревание API
-
-Для принудительной миграции **СЛЕДУЕТ** использовать:
-
-```kotlin
-@Deprecated(
-    message = "Use ... instead",
-    level = DeprecationLevel.ERROR,
-    replaceWith = ReplaceWith("..."),
-)
-```
-
-Предупреждения допустимы для мягкой миграции, `ERROR` — когда старый способ должен исчезнуть.
-
-### 7.6. Операторы доменных типов
-
-**СЛЕДУЕТ** перегружать операторы для доменных типов, когда это делает код естественнее и остаётся типобезопасным:
-
-```kotlin
-operator fun Amount.plus(other: Amount): Amount = ...
-operator fun Amount.minus(other: Amount): Amount = ...
-```
-
-- Оператор должен выражать естественную для домена операцию.
-- Не перегружать операторы «для красоты», если смысл неочевиден.
-- Операции должны сохранять инварианты типа.
-
-### 7.7. Минимальная видимость
-
-- По умолчанию — `private` или `internal`.
-- `public` — только для осознанного публичного контракта.
-- Внутренние детали реализации не должны попадать в публичный API.
-- Ограничение видимости уменьшает поверхность для некорректного использования и упрощает рефакторинг.
-
-## 8. Комментарии
-
-Комментарии — исключение, а не норма.
-
-**ЗАПРЕЩЕНО**:
-
-- описывать «что» и «как» делает код;
-- пересказывать имя функции или переменной;
-- оставлять закомментированный код;
-- декоративные баннеры и разделители;
-- `TODO` без контекста, владельца или ссылки на задачу.
-
-**РАЗРЕШЕНО** только объяснение «почему»:
-
-- неочевидное ограничение внешней системы;
-- обход бага внешней библиотеки;
-- причина выбранного алгоритма или структуры данных;
-- важное историческое ограничение;
-- неочевидное требование производительности.
-
-Если для понимания нужен комментарий «что здесь происходит» — код нужно упростить: переименовать, вынести функцию, убрать вложенность, разбить на шаги.
-
-KDoc разрешён для публичного API, если описывает контракт, ограничения и причину поведения, а не повторяет сигнатуру.
-
-## 9. Простота и читаемость
-
-- Одна функция — одна причина для изменения.
-- Ранние выходы предпочтительнее глубокой вложенности.
-- Сложное условие — в именованную переменную.
-- Магические числа — в константы или value class.
-- Дублирование логики — в extension-функцию или отдельный тип.
-- Если код требует комментария «что», его нужно упростить.
-- По умолчанию выбирается строгое типобезопасное решение.
-- Строгость ослабляется только если она значительно ухудшает читаемость.
-- Ослабление строгости — редкое исключение, а не правило; причина фиксируется комментарием «почему».
-
-## 10. Границы API
-
-- Публичный API должен делать невалидные состояния невыразимыми.
-- Конструктор с валидацией — приватный; создание — через фабрику.
-- Нет двухфазной инициализации: объект валиден сразу после создания.
-- Фабрики возвращают доменный тип, а не промежуточный набор полей.
-- Валидация происходит на входе (parse, don't validate), а не размазывается по коду.
-- Контракты (`contract`) используются, чтобы сообщать компилятору инварианты валидации.
-- Устаревшие входы в API закрываются через `@Deprecated(level = ERROR)`, а не через предупреждения навсегда.
-- Сгенерированные функции и типы не редактируются вручную и не оборачиваются дублирующими ручными реализациями.
-- Обязательная инфраструктура проверяется сразу и падает с понятным сообщением, а не деградирует в `null`.
+| Суффикс | Значение |
+|---|---|
+| `...OrNull` | nullable-результат |
+| `...OrNone` | `Option` |
+| `...OrElse` | значение с fallback |
+| `...OrThrow` | значение или исключение |
+| `...Px`, `...Dp`, `...Millis` | единицы измерения |
+| `...Raw` | сырое значение внутри value class |
 
 ---
 
-# Часть II. Реализация принципов с помощью `commons`
+## 7. Комментарии и простота
 
-## 1. `@Fold` — исчерпывающее ветвление по вариантам
+- Комментарий — исключение, а не норма.
+- Комментируется только «почему», не «что» и не «как».
+- Закомментированный код, баннеры и `TODO` без контекста запрещены.
+- Сложный код упрощается: переименовать, вынести, разбить.
+- По умолчанию — строгое типобезопасное решение.
+- Ослабление строгости — редкое исключение с причиной.
+
+**Плохо:**
+```kotlin
+// Увеличиваем счётчик на 1
+counter++
+```
+
+**Хорошо:**
+```kotlin
+// Сервер возвращает 0 для неизвестного id.
+if (id == 0) return null
+```
+
+**Плохо:**
+```kotlin
+// Проверяем, что пользователь не null, иначе возвращаем null
+val name = if (user == null) null else user.name
+```
+
+**Хорошо:**
+```kotlin
+val name = userOrNull?.let(User::name)
+```
+
+---
+
+# Использование `commons`
+
+Правила для проектов, где подключён `commons`. Классический пример — `PinFin`. Внутренние ограничения самого репозитория — в `COMMONS_DEV.md`.
+
+---
+
+## 1. `@Fold`
 
 ### 1.1. Подключение
 
-В любом проекте, где есть свои `sealed`/`enum`, **ОБЯЗАТЕЛЬНО** подключить KSP и `Fold`.
+Основной способ — как в `PinFin`: используется `org.hnau.plugin.settings` и `hnau.plugins.ksp`. В этом случае все генераторы `commons` (`@Fold`, `@EnumValues`, `@SealUp`, `@Pipe`) подключаются автоматически. Явные зависимости `commons-gen-*` не нужны.
 
-**KMP-модуль:**
+`settings.gradle.kts`:
 
 ```kotlin
 plugins {
-    id("com.google.devtools.ksp")
-}
-
-kotlin {
-    sourceSets {
-        commonMain {
-            dependencies {
-                implementation("org.hnau.commons:commons-gen-fold-annotations:<version>")
-                implementation("org.hnau.commons:commons-gen-enumvalues-annotations:<version>")
-            }
-        }
-    }
-}
-
-dependencies {
-    kspCommonMainMetadata("org.hnau.commons:commons-gen-fold-processor:<version>")
-    kspCommonMainMetadata("org.hnau.commons:commons-gen-enumvalues-processor:<version>")
+    id("org.hnau.plugin.settings") version "<version>"
 }
 ```
 
-**JVM/Android-модуль:**
+Модуль:
+
+```kotlin
+plugins {
+    id(hnau.plugins.ksp.get().pluginId)
+}
+```
+
+Зависимости `commons` подключаются через каталог `hnau.commons.*`:
+
+```kotlin
+dependencies {
+    implementation(hnau.commons.app.model)
+    implementation(hnau.commons.app.projector)
+}
+```
+
+Ручное подключение — только если проект не использует `org.hnau.plugin.settings`:
 
 ```kotlin
 plugins {
@@ -457,66 +511,46 @@ plugins {
 dependencies {
     implementation("org.hnau.commons:commons-gen-fold-annotations:<version>")
     implementation("org.hnau.commons:commons-gen-enumvalues-annotations:<version>")
-
     ksp("org.hnau.commons:commons-gen-fold-processor:<version>")
     ksp("org.hnau.commons:commons-gen-enumvalues-processor:<version>")
 }
 ```
 
-Если `sealed`/`enum` уже есть, а KSP не подключён — **ЗАПРЕЩЕНО** писать `when`. Нужно подключить процессор и использовать `@Fold`.
+Для KMP в ручном варианте используется `kspCommonMainMetadata(...)`.
 
-Артефакты:
+Если есть свой `sealed`/`enum`, а KSP не подключён — **не писать `when`**, а подключить процессор.
 
-- `org.hnau.commons:commons-gen-fold-annotations`
-- `org.hnau.commons:commons-gen-fold-processor`
-- `org.hnau.commons:commons-gen-enumvalues-annotations`
-- `org.hnau.commons:commons-gen-enumvalues-processor`
+### 1.2. Использование
 
-### 1.2. Свои типы
-
+**Хорошо:**
 ```kotlin
 @Fold
 sealed interface Drawable {
-
-    data class Text(
-        val text: String,
-    ) : Drawable
-
+    data class Text(val text: String) : Drawable
     data object Empty : Drawable
 }
 ```
 
-Правила:
-
-- `@Fold` — на каждый свой `sealed class`, `sealed interface`, `enum class`.
-- Разворачиваются только прямые наследники `sealed`-типа. Вложенная `sealed`-подыерархия попадёт как один вариант.
-- `data object` / `object` → лямбда без параметров.
-- `data class` → параметры лямбды берутся из публичных параметров primary constructor.
-- обычный `class` → лямбда получает весь объект варианта.
-- Не писать `fold` вручную, если тип помечен `@Fold`.
-- При добавлении `@Fold` удалить ручную `fold` и перевести вызовы.
-
-### 1.3. `fold` и `foldRaw`
-
+**Хорошо:**
 ```kotlin
-val TitleOrIcon.titleOrNull: String?
-    get() = fold(
-        ifTitle = ::it,
-        ifIcon = { null },
-        ifBoth = { title, _ -> title },
-    )
+val title: String? = drawable.fold(
+    ifText = { text -> text },
+    ifEmpty = { null },
+)
 ```
 
-- **ОБЯЗАТЕЛЬНЫ** именованные аргументы.
-- Порядок аргументов — порядок объявления вариантов.
-- Trailing comma обязательна.
-- `else` в `fold` невозможен и не нужен.
-- `foldRaw` использовать только если нужен весь объект варианта или обобщённая обработка.
+Правила:
 
-Имя лямбды генерируется как `if` + имя варианта с заглавной первой буквой: `InProgress` → `ifInProgress`. Имена вариантов должны это учитывать.
+- `@Fold` — на каждый свой `sealed`/`enum`.
+- Прямые наследники: `data class` → параметры конструктора, `data object` → без параметров, обычный `class` → весь объект.
+- Ручную `fold` не писать; при добавлении `@Fold` удалить старую.
+- `fold` — по умолчанию; `foldRaw` — только если нужен весь вариант.
+- Именованные аргументы, порядок вариантов, trailing comma.
+- `else` в `fold` невозможен.
 
-### 1.4. Параметры `@Fold`
+### 1.3. Параметры `@Fold`
 
+**Хорошо:**
 ```kotlin
 @Fold(
     nonEmptyEntries = false,
@@ -525,16 +559,13 @@ val TitleOrIcon.titleOrNull: String?
 )
 ```
 
-- `nonEmptyEntries = true` — только для `enum` с `companion object`.
-- `ordinal = true`, `name = true` — только для `sealed`. Для `enum` это ошибка.
-- Не включать параметры без реального использования.
+- `nonEmptyEntries = true` — только `enum` с `companion object`.
+- `ordinal = true`, `name = true` — только `sealed`.
+- Сгенерированный `<Type>_Fold.kt` не редактируется.
 
-Сгенерированные функции находятся в том же пакете, в файле `<Type>_Fold.kt`. Редактировать сгенерированный код **ЗАПРЕЩЕНО**.
+### 1.4. `@EnumValues`
 
-### 1.5. `@EnumValues`
-
-Для `enum`, которые используются как справочник значений, **СЛЕДУЕТ** ставить `@EnumValues` и `companion object`:
-
+**Хорошо:**
 ```kotlin
 @Fold
 @EnumValues
@@ -545,122 +576,174 @@ enum class Side {
 }
 ```
 
-`companion object` обязателен: генератор `EnumValues` создаёт в нём свойства и функции.
+`companion object` обязателен.
 
-## 2. Nullable API
+### 1.5. Кодогенерация
 
-### 2.1. `foldNullable`
+- `@Fold` — `fold`/`foldRaw`.
+- `@EnumValues` — значения и мапперы для `enum`.
+- `@SealUp` + `@Variant` — собственный `sealed` вокруг набора типов.
+- `@Pipe` — dependency injection.
+
+Сгенерированный код не редактируется вручную.
+
+#### `@Pipe`
+
+`@Pipe` — только для `interface`. `Dependencies` объявляется рядом с потребителем, обычно вложенным:
 
 ```kotlin
-val displayName = userOrNull.foldNullable(
+class TransactionModel(
+    private val scope: CoroutineScope,
+    private val dependencies: Dependencies,
+    private val skeleton: Skeleton,
+) {
+
+    @Pipe
+    interface Dependencies {
+        val budgetRepository: BudgetRepository
+
+        fun comment(): CommentModel.Dependencies
+        fun type(): TypeModel.Dependencies
+
+        companion object
+    }
+}
+```
+
+`companion object` нужен, чтобы генератор создал `Dependencies.impl(...)`.
+
+```kotlin
+val model = TransactionModel(
+    scope = scope,
+    dependencies = TransactionModel.Dependencies.impl(
+        budgetRepository = budgetRepository,
+        // зависимости comment() и type() разворачиваются генератором
+    ),
+    skeleton = skeleton,
+)
+```
+
+Правила:
+
+- `@Pipe` ставится только на `interface`.
+- `val` — зависимости, которые нужны текущему уровню.
+- `fun` — зависимости вложенных уровней (дочерних компонентов).
+- `CoroutineScope` и `Skeleton` передаются аргументами конструктора, а не через `Dependencies`.
+- В одном `Dependencies` не должно быть двух свойств одного типа.
+- В одной фабричной функции не должно быть двух параметров одного типа.
+- Возвращаемый тип фабричной функции должен быть классом/интерфейсом с реализацией `@Pipe`.
+- `Dependencies.impl(...)` вызывается только в composition root.
+- Ручная реализация `Dependencies` и ручная сборка графа запрещены.
+- Генератор разворачивает дерево зависимостей: в `impl` передаются значения для текущего уровня и всех вложенных `fun`-зависимостей.
+
+#### `@SealUp`
+
+`@SealUp` строит собственный `sealed`-интерфейс вокруг набора существующих типов. Это не замена `@Fold` для своих `sealed`-типов, а способ закрыть набор чужих/разрозненных типов.
+
+```kotlin
+@SealUp(
+    variants = [
+        Variant(type = DateProjector.Page::class, identifier = "date"),
+        Variant(type = CommentProjector.Page::class, identifier = "comment"),
+    ],
+    wrappedValuePropertyName = "projector",
+    sealedInterfaceName = "PageProjectorPart",
+)
+interface Part {
+
+    @Composable
+    fun Content(
+        modifier: Modifier = Modifier,
+        contentPadding: PaddingValues,
+    )
+
+    companion object
+}
+```
+
+Использование:
+
+```kotlin
+val part: PageProjectorPart = Part.date(dateProjectorPage)
+
+val content = part.fold(
+    ifDate = { page -> page.Content(...) },
+    ifComment = { page -> page.Content(...) },
+)
+```
+
+Правила:
+
+- `Variant.type` — класс или `object`; для `interface` используйте другой тип-обёртку.
+- `identifier` задаёт имя варианта, имя фабрики и лямбды `if<Identifier>`.
+- По умолчанию `identifier` — имя типа с маленькой первой буквы.
+- `wrapperClassName` по умолчанию — `identifier` с заглавной первой буквы.
+- `wrappedValuePropertyName` — имя свойства с обёрнутым значением; можно переопределить в `Variant`.
+- `sealedInterfaceName` по умолчанию — `<Parent>Sealed`.
+- Общие члены интерфейса делегируются обёрнутому значению в сгенерированных вариантах.
+- `factoryMethods = true` создаёт фабрики в `Part.Companion`.
+- `fold = true` создаёт `fold`; `ordinal` по умолчанию `true`, `name` — только если нужен.
+- `serializable = true` и `Variant.serialName` — для сериализуемых объединений.
+- `@SealUp` не использовать для собственного `sealed`/`enum`: там нужен `@Fold`.
+
+---
+
+## 2. Nullable и Boolean
+
+| Задача | API |
+|---|---|
+| обе ветки nullable | `foldNullable` |
+| только null-ветка | `ifNull` |
+| две ветки `Boolean` | `foldBoolean` |
+| одна ветка `Boolean` | `ifTrue` / `ifFalse` |
+
+**Хорошо:**
+```kotlin
+userOrNull.foldNullable(
     ifNull = { "anonymous" },
     ifNotNull = { user -> user.name },
 )
 ```
 
-- Основная замена `if (x == null) ... else ...` и `when (x) { null -> ...; else -> ... }`.
-- Не вызывать на non-null receiver: для этого есть перегрузка с `DeprecationLevel.ERROR`.
-
-### 2.2. `ifNull`
-
-Для fallback, содержащего блок или несколько выражений:
-
+**Хорошо:**
 ```kotlin
-val result = valueOrNull.ifNull {
-    log("value is missing")
+valueOrNull.ifNull {
+    log("missing")
     createDefault()
 }
 ```
 
-### 2.3. Elvis `?:`
-
-Разрешён только для тривиального fallback:
-
-- `?: return`
-- `?: return@label`
-- `?: throw ...`
-- `?: error(...)`
-- `?: <литерал>`
-- `?: <простое свойство/константа>`
-
-**ЗАПРЕЩЕНО**: `?: run { ... }`, многострочные блоки, вложенные `?:`, `?:` вместо `foldNullable`, когда нужны обе ветки.
-
-### 2.4. `?.let`
-
-Разрешён как «преобразовать, если значение есть»:
-
+**Хорошо:**
 ```kotlin
-val title = userOrNull?.let(User::displayName)
-```
-
-**ЗАПРЕЩЁН**, если нужен `else`/fallback — использовать `foldNullable`. Не строить вложенные `?.let`.
-
-## 3. Boolean API
-
-### 3.1. `foldBoolean`
-
-```kotlin
-val contentColor = isSelected.foldBoolean(
+isSelected.foldBoolean(
     ifTrue = { indicatorContentColor },
     ifFalse = { contentColor },
 )
 ```
 
-Для двух веток — только `foldBoolean`, не `if (cond) a else b`.
-
-Сложное условие сначала вычисляется в именованную переменную:
-
-```kotlin
-val isReady = isEnabled && !isLoading
-val color = isReady.foldBoolean(...)
-```
-
-### 3.2. `ifTrue` / `ifFalse`
-
+**Хорошо:**
 ```kotlin
 isFocused.ifTrue {
     launch { bringIntoViewRequester.bringIntoView() }
 }
-
-isEnabled.ifFalse {
-    return Modifier
-}
 ```
 
-`ifTrue`/`ifFalse` возвращают `R?`. Если нужен non-null результат — использовать `foldBoolean`, а не `!!` или `?:`.
+`?:` разрешён только для `return`, `throw`, `error(...)`, литерала или простой константы. `ifTrue`/`ifFalse` возвращают `R?`; если нужен non-null — `foldBoolean`, а не `!!`.
 
-### 3.3. Guard clauses
+---
 
-Ранние выходы остаются на `if`:
+## 3. Модели, ошибки и сериализация
 
-```kotlin
-if (!enabled) return this
-if (items.isEmpty()) return emptyList()
-```
-
-## 4. Приведение типов
-
-**ЗАПРЕЩЕНО** использовать `is`, `as`, `as?` в обычном коде.
-
-Замены:
-
-- свой `sealed`/`enum` → `fold`;
-- внешний `sealed`/`enum` → локальный `fold`-адаптер;
-- произвольное значение → `castOrNull`, `castOrElse`, `castOrThrow`.
-
-```kotlin
-val foo = value.castOrNull<Foo>() ?: return
-val foo = value.castOrElse { error("Expected Foo, got $value") }
-val foo = value.castOrThrow<Foo>()
-```
-
-`castOrNull` / `castOrElse` / `castOrThrow` — единственное разрешённое место для приведения типов. Их реализация находится в `commons` и не дублируется в прикладном коде.
-
-## 5. Ошибки и валидация в `commons`
-
+- Доменные примитивы — `value class` с приватным конструктором и `create`.
 - Ожидаемые ошибки — `Result`, `Either`, `Option`, `Loadable`.
-- Многошаговая валидация — `Raise` + `bind`:
+- Многошаговая валидация — `Raise` + `bind`.
+- Диапазоны — `requireInRange`.
+- Невозможное — `throwThisShouldNeverHappenError`.
+- Сериализуемые модели — иммутабельные `data class`.
+- `@SerialName` — только при отличии от доменного имени.
+- Кастомные сериализаторы — `MappingKSerializer` и `Mapper`.
 
+**Хорошо:**
 ```kotlin
 fun createUser(name: String?, age: Int?): Either<Error, User> = either {
     User(
@@ -670,39 +753,15 @@ fun createUser(name: String?, age: Int?): Either<Error, User> = either {
 }
 ```
 
-- Проверка диапазонов — `requireInRange`.
-- Невозможное состояние — `throwThisShouldNeverHappenError`.
-- Обязательная инфраструктура — строгие composition local-хелперы, которые падают сразу.
+---
 
-## 6. Моделирование в `commons`
+## 4. Внешние `sealed` и `enum`
 
-- Для доменных примитивов — `@JvmInline value class` с приватным конструктором и `create`.
-- Для состояний — `sealed interface` / `enum`.
-- Для сериализуемых моделей — `@Serializable`; кастомные сериализаторы — через `MappingKSerializer` и `Mapper`.
-- `@SerialName` используется только когда сетевое/файловое имя отличается от доменного; не переименовывать доменное свойство ради формата хранения.
-- Сериализуемые модели остаются иммутабельными `data class`; изменяемое состояние и `var` в них не добавляются.
-- Для `value class` с нестандартным представлением — явный сериализатор, а не «разворачивание» типа в публичном API.
-- Для справочников enum — `@EnumValues`.
-- Для внешних sealed-иерархий — `@SealUp` + `@Variant`.
+Если у типа уже есть `fold` (`Option`, `Either`, `Ior`, `Result`, `Loadable`) — использовать его.
 
-### 6.1. Кодогенерация
+Иначе — один локальный адаптер:
 
-Повторяющиеся паттерны не дублируются вручную, а генерируются:
-
-- `@Fold` — `fold`/`foldRaw` для своих `sealed`/`enum`;
-- `@EnumValues` — значения и мапперы для `enum`;
-- `@SealUp` + `@Variant` — собственный `sealed`-тип вокруг внешних классов;
-- `@Pipe` — реализация интерфейсов и dependency injection.
-
-`@Pipe` применять там, где структура зависимостей должна проверяться компилятором, а не в runtime. Сгенерированный код не редактируется вручную.
-
-## 7. Внешние `sealed` и `enum`
-
-Если тип нельзя аннотировать:
-
-1. Если у типа уже есть `fold` (`Option`, `Either`, `Ior`, `Result`, `Loadable`) — использовать его.
-2. Иначе завести **один** локальный `fold`-адаптер. `when` разрешён только внутри него.
-
+**Хорошо:**
 ```kotlin
 inline fun <R> LayoutDirection.fold(
     ifLtr: () -> R,
@@ -713,98 +772,73 @@ inline fun <R> LayoutDirection.fold(
 }
 ```
 
-Требования к адаптеру:
+- Имя `fold`, параметры `if<Вариант>`.
+- Файл `XxxExt.kt`.
+- Второго `when` по этому типу быть не должно.
 
-- имя `fold`;
-- параметры `if<Вариант>`;
-- файл `XxxExt.kt` рядом с использованием или в `utils`;
-- второй `when` по этому типу в кодовой базе не появляется.
+---
 
-## 8. Где живут `when` и `if` в `commons`
+## 5. Где допустимы `when` и `if`
 
-`when` допустим только:
+`when`:
 
-- в реализациях `foldNullable`, `foldBoolean`;
-- в ручных `fold`-функциях ядра `:kotlin`;
-- в локальных `fold`-адаптерах для внешних типов;
-- в value-based диспетчеризации (индексы, диапазоны, строки);
-- в портированном коде;
-- в сгенерированном коде (`*_Fold.kt`, `build/**`).
+- внутри `foldNullable`, `foldBoolean`;
+- в локальных `fold`-адаптерах;
+- в value-based диспетчеризации;
+- в сгенерированном коде.
 
-`if` допустим только:
+`if`:
 
 - guard clauses и ранние выходы;
 - `require`/`check`/`assert`;
 - циклы;
 - Compose-присутствие;
-- портированный и сгенерированный код.
+- сгенерированный код.
 
-## 9. Bootstrap ядра `:kotlin`
+## 6. Миграция и чек-лист
 
-Модуль `:kotlin` не может использовать `@Fold` для собственных типов: процессор `:gen:fold:processor` зависит от `:kotlin`, поэтому KSP-конфигурация создаёт цикл зависимостей.
-
-Для `sealed`-типов ядра (`Loadable`, `ActionOrElse` и т.п.) **РАЗРЕШЕНО** писать одну ручную `fold`-функцию:
-
-```kotlin
-inline fun <I, O> Loadable<I>.fold(
-    ifLoading: () -> O,
-    ifReady: (I) -> O,
-): O = when (this) {
-    is Loading -> ifLoading()
-    is Ready -> ifReady(value)
-}
-```
-
-Это единственное место в `commons`, где `when` по своему `sealed` допустим. Снаружи используется только `fold`.
-
-Для проектов-потребителей `commons` это исключение не действует: там KSP обязателен.
-
-## 10. Портированный сторонний код
-
-Портированный код сторонних библиотек (например, `app/model/**/color/dynamic/**` — Material Color Utilities) может сохранять исходную структуру `if`/`when`.
-
-Правила:
-
-- не переписывать портированный файл целиком ради стиля;
-- при существенной правке файла мигрировать затронутые ветвления;
-- не добавлять новый портированный код без необходимости;
-- портированный код не является примером для нового кода.
-
-Других исключений нет.
-
-## 11. Миграция
-
-- Новый код пишется строго по этим правилам.
-- При изменении старого файла мигрировать только затронутые ветвления.
-- Не переписывать файл целиком, если задача этого не требует.
-- При добавлении `@Fold` удалять ручную `fold` и обновлять вызовы.
-- Не оставлять в одном типе одновременно `@Fold` и ручную `fold`.
+- Новый код — строго по правилам.
+- Старый файл — мигрировать только затронутые места.
+- Не оставлять одновременно `@Fold` и ручную `fold`.
 - Не оставлять `when` по типу, для которого уже есть `fold`.
-- Старый API, который должен исчезнуть, помечать `@Deprecated(level = ERROR)`.
+- Старый API — `@Deprecated(level = ERROR)`.
 
-## 12. Чек-лист агента
+Чек-лист `commons`:
 
-1. Найти в диффе `if (`, `when (`, `?:`, `?.let`, `is `, `as `, `as?`, `!!`.
-2. Для каждого `when` определить: вариант типа, `Boolean`, nullable или значение.
-3. Для своих `sealed`/`enum` проверить `@Fold`; если процессора нет — подключить KSP, а не писать `when`.
-4. Для внешних `sealed`/`enum` проверить локальный `fold`-адаптер.
-5. Для `Boolean` использовать `foldBoolean`, `ifTrue`, `ifFalse`.
-6. Для nullable использовать `foldNullable`, `ifNull`; `?:` — только в разрешённых тривиальных формах.
-7. Убедиться, что в `fold` есть именованные аргументы и нет `else`.
-8. Убедиться, что `if` остался только для управления потоком выполнения.
-9. Убедиться, что `is`/`as`/`as?` не используются вне `castOr*` и примитивов.
-10. Заменить лямбды на ссылки на функции, где сигнатуры совпадают.
-11. Удалить комментарии «что/как»; оставить только «почему».
-12. Проверить, что доменные состояния не закодированы флагами, строками или nullable-полями.
-13. Проверить, что для величин с инвариантом или единицами используется value class.
-14. Проверить, что варианты без данных объявлены как `data object`.
-15. Проверить, что публичный API не позволяет создать невалидное состояние: приватный конструктор, фабрика, контракт.
-16. Проверить, что устаревший API помечен `@Deprecated(level = ERROR)`.
-17. Проверить, что сериализация не диктует доменные имена и не добавляет `var` в модели.
-18. Проверить, что пустота коллекции невозможна по домену — использовать `NonEmptyList`/`NonEmptySet`.
-19. Проверить, что валидация выполняется на входе, а не размазана по коду (parse, don't validate).
-20. Проверить, что время, ID и IO передаются как зависимости, а не вызываются внутри логики.
-21. Проверить, что видимость минимальна: `private`/`internal` по умолчанию.
-22. Проверить, что операторы доменных типов сохраняют инварианты и читаемость.
-23. Проверить, что повторяющийся паттерн не дублируется вручную, а покрыт кодогенерацией.
-24. Собрать проект: сгенерированные `fold` появляются на этапе KSP.
+1. Проект использует `org.hnau.plugin.settings` + `hnau.plugins.ksp`; генераторы commons подключены автоматически.
+2. KSP подключён; для своих `sealed`/`enum` используется `@Fold`.
+3. Нет ручной `fold` одновременно с `@Fold`.
+4. Нет `when` по типу, для которого уже есть `fold`.
+5. Сгенерированный `<Type>_Fold.kt` не редактируется вручную.
+6. `@EnumValues` используется вместе с `companion object`.
+7. Для внешних `sealed`/`enum` есть один локальный `fold`-адаптер.
+8. `Dependencies` объявлены через вложенный `@Pipe interface`, `impl` вызывается только в composition root.
+9. `@SealUp` используется для объединения page/projector-типов, а не ручной `when`.
+10. Проект собирается: `fold` появляются на этапе KSP.
+
+---
+
+# Чек-лист
+
+1. В диффе нет `if (`, `when (`, `?:`, `?.let`, `is `, `as `, `as?`, `castOr*`, `!!`.
+2. `if` остался только для управления потоком.
+3. Выбор значения — через `fold`/`foldBoolean`/`foldNullable`.
+4. Свои `sealed`/`enum` обрабатываются исчерпывающе, без `else`.
+5. В `fold` все ветки осмысленны, без заглушек `null`/`Unit`.
+6. `is`/`as`/`as?`/`castOr*` не используются.
+7. Состояния — не флаги, не строки, не nullable-поля.
+8. Общие поля не дублируются по вариантам `sealed`.
+9. Величины с инвариантом — `value class`.
+10. Варианты без данных — `data object`.
+11. Публичный API не позволяет невалидное состояние.
+12. Невалидный ввод возвращается как ошибка, а не через `require`/исключение.
+13. Устаревшее — `@Deprecated(level = ERROR)`.
+14. Сериализация не диктует доменные имена и не добавляет `var`.
+15. Пустота невозможна — `NonEmptyList`/`NonEmptySet`.
+16. Валидация — на входе (parse, don't validate).
+17. Время, ID, IO — зависимости.
+18. Видимость — минимальная.
+19. Операторы — сохраняют инварианты.
+20. Повторяющийся паттерн — кодогенерация.
+21. Комментарии — только «почему».
+22. Лямбды заменены на ссылки на функции, где возможно.
