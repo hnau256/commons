@@ -346,8 +346,8 @@ fun createUser(name: String?, age: Int?): User? {
 ```kotlin
 fun createUser(name: String?, age: Int?): Either<Error, User> = either {
     User(
-        name = name.bind(),
-        age = age.bind(),
+        name = ensureNotNull(name) { Error.MissingName },
+        age = ensureNotNull(age) { Error.MissingAge },
     )
 }
 ```
@@ -612,9 +612,9 @@ sealed interface Drawable {
 
 **Хорошо:**
 ```kotlin
-val title: String? = drawable.fold(
-    ifText = { text -> text },
-    ifEmpty = { null },
+val description: String = drawable.fold(
+    ifText = ::it,
+    ifEmpty = { "empty" },
 )
 ```
 
@@ -631,15 +631,17 @@ val title: String? = drawable.fold(
 
 **Хорошо:**
 ```kotlin
-@Fold(
-    nonEmptyEntries = false,
-    ordinal = false,
-    name = false,
-)
+@Fold
+sealed interface ScreenPart {
+    data object Main : ScreenPart
+    data object Settings : ScreenPart
+}
 ```
 
+Параметры добавляются только при необходимости:
+
 - `nonEmptyEntries = true` — только `enum` с `companion object`.
-- `ordinal = true`, `name = true` — только `sealed`.
+- `ordinal = true`, `name = true` — только `sealed`, если эти значения реально нужны.
 - Сгенерированный `<Type>_Fold.kt` не редактируется.
 
 ### 1.4. `@EnumValues`
@@ -826,8 +828,8 @@ isFocused.ifTrue {
 ```kotlin
 fun createUser(name: String?, age: Int?): Either<Error, User> = either {
     User(
-        name = name.bind(),
-        age = age.bind(),
+        name = ensureNotNull(name) { Error.MissingName },
+        age = ensureNotNull(age) { Error.MissingAge },
     )
 }
 ```
