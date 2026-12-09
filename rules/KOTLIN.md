@@ -107,11 +107,8 @@ sealed interface PageContinuation {
 }
 ```
 
-- `val`, `data class`, `copy`; `var` — только локально.
 - Варианты без данных — `data object`.
-- Публичные коллекции неизменяемы снаружи.
 - Пустота невозможна по домену → `NonEmptyList`/`NonEmptySet`.
-- Мутации изолированы в `StateFlow` и других mutable-обёртках, а не размазаны по коду.
 - Бизнес-логика — чистые функции и композиция.
 - Время, ID и IO передаются как зависимости.
 
@@ -140,6 +137,63 @@ data class Group(
     val members: NonEmptyList<User>,
 )
 ```
+
+## Мутабельность
+
+По умолчанию — `val`, `data class`, `copy` и снимки. Изменение — это переход `Snapshot -> Snapshot`, а не набор независимых правок отдельных полей.
+
+- `var` допустим только локально или внутри изолированной mutable-обёртки.
+- Публичные коллекции неизменяемы снаружи; mutable-коллекции и `var` не утекают наружу.
+- Если без мутации не обойтись, изолируй её:
+  - один владелец состояния;
+  - одна mutable-обёртка (`StateFlow`, `Mutex`, actor, транзакция);
+  - снаружи — только immutable-снимок или `StateFlow`.
+- Переход атомарен: читатель видит либо старое состояние, либо новое, но никогда — половину.
+- Не держи несколько `var`, которые обязаны меняться вместе. Собери их в один `data class`/`sealed`-снимок и заменяй целиком.
+- Инварианты проверяются на границе перехода, а не размазаны по сеттерам.
+- Если состояние лежит в БД, переход оформляется одной транзакцией.
+
+**Плохо:**
+```kotlin
+class Elevator {
+    var floor: Int = 1
+    var doorsOpen: Boolean = false
+
+    fun moveTo(targetFloor: Int) {
+        doorsOpen = false
+        floor = targetFloor
+    }
+}
+```
+
+Два `var` обязаны меняться вместе, но читатель может увидеть новый `floor` при ещё открытых дверях.
+
+**Хорошо:**
+```kotlin
+data class ElevatorState(
+    val floor: Int,
+    val doorsOpen: Boolean,
+)
+
+class Elevator {
+    private val mutableState = MutableStateFlow(
+        ElevatorState(
+            floor = 1,
+            doorsOpen = false,
+        )
+    )
+
+    val state: StateFlow<ElevatorState> = mutableState.asStateFlow()
+
+    fun update(
+        block: (ElevatorState) -> ElevatorState,
+    ) {
+        mutableState.update(block)
+    }
+}
+```
+
+Снаружи — только `StateFlow` со снимком, внутри — одна mutable-обёртка, а `update` заменяет снимок целиком. Если состояние не потоковое, ту же роль играют `Mutex`, actor или транзакция.
 
 ## Конструкторы и превратники
 
@@ -748,7 +802,7 @@ val content = part.fold(
 1. Может ли неверное состояние быть выражено?
 2. Ветвление идёт по вариантам, а не по проверкам типов?
 3. Ошибка находится в типе результата, а не в исключении?
-4. Mutable state локализован?
+4. Mutable state локализован и атомарен?
 5. Код читается без комментариев?
 6. Нет ли церемонии и абстракции «на будущее»?
 7. Имена и промежуточные значения объясняют смысл?
