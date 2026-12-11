@@ -9,6 +9,8 @@ import org.hnau.commons.gen.enumvalues.annotations.EnumValues
 import org.hnau.commons.gen.enumvalues.processor.annotationInfo
 import org.hnau.commons.gen.enumvalues.processor.info.EnumValuesInfo
 import org.hnau.commons.gen.common.arguments
+import org.hnau.commons.gen.common.fold
+import org.hnau.commons.gen.common.generatedVisibility
 import org.hnau.commons.gen.common.stickedName
 import org.hnau.commons.kotlin.ifNull
 
@@ -26,6 +28,21 @@ fun EnumValuesInfo.Companion.create(
         logger.error("Is not enum class", classDeclaration)
         return null
     }
+
+    val visibility = classDeclaration
+        .generatedVisibility()
+        .fold(
+            ifLeft = { unsupportedVisibility ->
+                logger.error(
+                    "@${annotationInfo.simpleName} does not support " +
+                        "${unsupportedVisibility.name.lowercase()} declarations: " +
+                        "generated file cannot access them",
+                    classDeclaration,
+                )
+                return null
+            },
+            ifRight = { it },
+        )
 
     val enumValuesAnnotation = classDeclaration
         .annotations
@@ -74,5 +91,6 @@ fun EnumValuesInfo.Companion.create(
                 logger.error("Enum has no entries", classDeclaration)
                 return null
             },
+        visibility = visibility,
     )
 }

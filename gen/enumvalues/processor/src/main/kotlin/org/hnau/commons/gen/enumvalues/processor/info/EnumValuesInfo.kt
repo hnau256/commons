@@ -2,6 +2,7 @@ package org.hnau.commons.gen.enumvalues.processor.info
 
 import arrow.core.NonEmptyList
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import org.hnau.commons.gen.common.Visibility
 
 data class EnumValuesInfo(
     val enumClass: KSClassDeclaration,
@@ -9,6 +10,7 @@ data class EnumValuesInfo(
     val valuesClass: String,
     val enumIdentifier: String,
     val entries: NonEmptyList<Entry>,
+    val visibility: Visibility,
 ) {
 
     @JvmInline
