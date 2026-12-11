@@ -25,6 +25,7 @@ class PipeSymbolProcessor(
             annotationName = annotationInfo.nameWithPackage,
             create = { annotated ->
                 InterfaceToImplement.create(
+                    logger = logger,
                     annotated = annotated,
                 )
             },

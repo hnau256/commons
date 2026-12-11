@@ -1,5 +1,6 @@
 package org.hnau.commons.gen.pipe.processor.impl
 
+import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
@@ -7,18 +8,42 @@ import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSValueParameter
+import org.hnau.commons.gen.common.fold
+import org.hnau.commons.gen.common.generatedVisibility
 import org.hnau.commons.gen.common.hasCompanionObject
 import org.hnau.commons.gen.pipe.processor.data.Argument
 import org.hnau.commons.gen.pipe.processor.ext.commonType
 import org.hnau.commons.gen.pipe.processor.utils.annotationInfo
 
 internal fun InterfaceToImplement.Companion.create(
+    logger: KSPLogger,
     annotated: KSAnnotated,
-): InterfaceToImplement {
+): InterfaceToImplement? {
 
     val interfaceToImplement = (annotated as? KSClassDeclaration)
         ?.takeIf { it.classKind == ClassKind.INTERFACE }
-        ?: error("@${annotationInfo.simpleName} annotation suitable only for interfaces, got $annotated")
+        ?: run {
+            logger.error(
+                "@${annotationInfo.simpleName} annotation suitable only for interfaces, got $annotated",
+                annotated,
+            )
+            return null
+        }
+
+    val visibility = interfaceToImplement
+        .generatedVisibility()
+        .fold(
+            ifLeft = { unsupportedVisibility ->
+                logger.error(
+                    "@${annotationInfo.simpleName} does not support " +
+                        "${unsupportedVisibility.name.lowercase()} declarations: " +
+                        "generated file cannot access them",
+                    interfaceToImplement,
+                )
+                return null
+            },
+            ifRight = { it },
+        )
 
     return InterfaceToImplement(
         file = annotated.containingFile!!,
@@ -43,6 +68,7 @@ internal fun InterfaceToImplement.Companion.create(
             }
             .toList(),
         hasCompanionObject = interfaceToImplement.hasCompanionObject,
+        visibility = visibility,
     )
 }
 

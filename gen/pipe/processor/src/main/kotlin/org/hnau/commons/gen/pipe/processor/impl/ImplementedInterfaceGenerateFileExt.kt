@@ -18,6 +18,7 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
 import com.squareup.kotlinpoet.ksp.writeTo
+import org.hnau.commons.gen.common.modifiers
 import org.hnau.commons.gen.common.packageName
 
 private fun KSName.toClassName(): ClassName = ClassName(
@@ -70,6 +71,7 @@ internal fun ImplementedInterface.generateFile(
             TypeSpec
                 .classBuilder(implClass)
                 .apply {
+                    modifiers += interfaceToImplement.visibility.modifiers
                     if (arguments.isNotEmpty()) {
                         addModifiers(KModifier.DATA)
                     }
@@ -171,6 +173,7 @@ internal fun ImplementedInterface.generateFile(
                 addFunction(
                     FunSpec
                         .builder("impl")
+                        .addModifiers(*interfaceToImplement.visibility.modifiers.toTypedArray())
                         .receiver(interfaceClass.nestedClass("Companion"))
                         .addParameters(
                             arguments.map { argument ->
