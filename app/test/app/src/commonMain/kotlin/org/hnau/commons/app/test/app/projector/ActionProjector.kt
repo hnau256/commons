@@ -44,7 +44,7 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapState
 import org.hnau.commons.kotlin.coroutines.instant
 import kotlin.time.Duration.Companion.seconds
 
-class ActionProjector(
+internal class ActionProjector(
     scope: CoroutineScope,
     private val model: ActionModel,
     private val dependencies: Dependencies,

@@ -14,14 +14,14 @@ import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.fold
 import org.hnau.commons.kotlin.map
 
-class RootModel(
+class RootModel internal constructor(
     scope: CoroutineScope,
     dependencies: Dependencies,
     skeleton: Skeleton,
 ) {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val preferencesFactory: Preferences.Factory
 
@@ -37,7 +37,7 @@ class RootModel(
         val stack: RootStackModel.Skeleton = RootStackModel.Skeleton(),
     )
 
-    val stack: StateFlow<Loadable<RootStackModel>> = LoadableStateFlow(scope) {
+    internal val stack: StateFlow<Loadable<RootStackModel>> = LoadableStateFlow(scope) {
         dependencies
             .preferencesFactory
             .createPreferences(scope)
@@ -52,7 +52,7 @@ class RootModel(
 
     }
 
-    val goBackHandler: GoBackHandler = stack
+    internal val goBackHandler: GoBackHandler = stack
         .flatMapState(scope) { currentMainModel ->
             currentMainModel.fold(
                 ifLoading = { NeverGoBackHandler },

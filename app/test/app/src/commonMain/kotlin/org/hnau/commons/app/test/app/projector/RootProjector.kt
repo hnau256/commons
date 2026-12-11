@@ -11,14 +11,14 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.kotlin.coroutines.flow.state.mapWithScope
 import org.hnau.commons.kotlin.map
 
-class RootProjector(
+class RootProjector internal constructor(
     scope: CoroutineScope,
     dependencies: Dependencies,
     model: RootModel,
 ) {
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         fun stack(): RootStackProjector.Dependencies
 

@@ -41,7 +41,7 @@ import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.app.test.app.model.Config
 import org.hnau.commons.app.test.app.model.FormModel
 
-class FormProjector(
+internal class FormProjector(
     scope: CoroutineScope,
     private val model: FormModel,
 ) {

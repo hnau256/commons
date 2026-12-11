@@ -24,7 +24,7 @@ import org.hnau.commons.gen.sealup.annotations.Variant
 import org.hnau.commons.kotlin.mapper.toMapper
 import kotlin.time.Duration.Companion.seconds
 
-class RootStackModel(
+class RootStackModel internal constructor(
     private val scope: CoroutineScope,
     private val skeleton: Skeleton,
     private val dependencies: Dependencies,
@@ -37,7 +37,7 @@ class RootStackModel(
     )
 
     @Pipe
-    interface Dependencies {
+    internal interface Dependencies {
 
         val preferences: Preferences
 
@@ -60,7 +60,7 @@ class RootStackModel(
         wrappedValuePropertyName = "model",
         sealedInterfaceName = "RootStackElementModel",
     )
-    interface Element {
+    internal interface Element {
 
         val goBackHandler: GoBackHandler
 
@@ -142,10 +142,10 @@ class RootStackModel(
         },
     )
 
-    val stack: StateFlow<NonEmptyStack<RootStackElementModel>> =
+    internal val stack: StateFlow<NonEmptyStack<RootStackElementModel>> =
         stackWithModels.modelsOnly(scope)
 
-    val goBackHandler: GoBackHandler = stackWithModels.goBackHandler(
+    internal val goBackHandler: GoBackHandler = stackWithModels.goBackHandler(
         scope = scope,
         extractGoBackHandler = RootStackElementModel::goBackHandler,
         updateSkeletonStack = skeleton.stack::value::set,

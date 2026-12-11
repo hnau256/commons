@@ -13,7 +13,7 @@ import org.hnau.commons.gen.pipe.annotations.Pipe
 import org.hnau.commons.gen.sealup.annotations.SealUp
 import org.hnau.commons.gen.sealup.annotations.Variant
 
-class RootStackProjector(
+internal class RootStackProjector(
     private val scope: CoroutineScope,
     private val model: RootStackModel,
     private val dependencies: Dependencies,

@@ -11,7 +11,7 @@ import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.actionOrCancelIfExecuting
 import kotlin.time.Duration.Companion.seconds
 
-class ActionModel(
+internal class ActionModel(
     scope: CoroutineScope,
     private val dependencies: Dependencies,
     val editConfig: () -> Unit,
