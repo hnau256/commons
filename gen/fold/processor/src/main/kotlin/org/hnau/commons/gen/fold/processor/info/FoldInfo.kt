@@ -5,6 +5,8 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
+import org.hnau.commons.gen.common.Visibility
+
 data class FoldInfo(
     val classDeclaration: KSClassDeclaration,
     val typeVariables: List<TypeVariableName>,
@@ -12,6 +14,7 @@ data class FoldInfo(
     val nonEmptyEntries: Boolean,
     val ordinal: Boolean,
     val name: Boolean,
+    val visibility: Visibility,
 ) {
     data class Variant(
         val identifier: String,

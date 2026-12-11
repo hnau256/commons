@@ -14,9 +14,12 @@ import com.squareup.kotlinpoet.ksp.toAnnotationSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
+import org.hnau.commons.gen.common.effectiveVisibilityModifiers
+import org.hnau.commons.gen.common.fold
+import org.hnau.commons.gen.common.hasCompanionObject
+import org.hnau.commons.gen.common.generatedVisibility
 import org.hnau.commons.gen.fold.processor.annotationInfo
 import org.hnau.commons.gen.fold.processor.info.FoldInfo
-import org.hnau.commons.gen.common.hasCompanionObject
 import org.hnau.commons.gen.common.arguments
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.ifNull
@@ -27,6 +30,8 @@ private val nonPublicModifiers: Set<Modifier> = setOf(
     Modifier.PROTECTED,
     Modifier.INTERNAL,
 )
+
+private val nonPublicModifiersForInternal: Set<Modifier> = nonPublicModifiers - Modifier.INTERNAL
 
 fun FoldInfo.Companion.create(
     logger: KSPLogger,
@@ -46,6 +51,26 @@ fun FoldInfo.Companion.create(
         logger.error("Must be enum class, sealed class, or sealed interface", classDeclaration)
         return null
     }
+
+    val visibility = classDeclaration
+        .generatedVisibility()
+        .fold(
+            ifLeft = { unsupportedVisibility ->
+                logger.error(
+                    "@${annotationInfo.simpleName} does not support " +
+                        "${unsupportedVisibility.name.lowercase()} declarations: " +
+                        "generated file cannot access them",
+                    classDeclaration,
+                )
+                return null
+            },
+            ifRight = { it },
+        )
+
+    val nonPublicPropertyModifiers = visibility.fold(
+        ifPublic = { nonPublicModifiers },
+        ifInternal = { nonPublicModifiersForInternal },
+    )
 
     val foldAnnotation = classDeclaration
         .annotations
@@ -144,8 +169,32 @@ fun FoldInfo.Companion.create(
                 .toList()
         },
         ifFalse = {
-            classDeclaration
-                .getSealedSubclasses()
+            val subclasses = classDeclaration.getSealedSubclasses().toList()
+
+            val invalidSubclass = subclasses.firstOrNull { subclass ->
+                val subclassVisibility = subclass.effectiveVisibilityModifiers
+                (Modifier.PRIVATE in subclassVisibility) ||
+                    (Modifier.PROTECTED in subclassVisibility) ||
+                    visibility.fold(
+                        ifPublic = { Modifier.INTERNAL in subclassVisibility },
+                        ifInternal = { false },
+                    )
+            }
+
+            if (invalidSubclass != null) {
+                logger.error(
+                    "Sealed subclass ${invalidSubclass.simpleName.asString()} is less visible " +
+                        "than generated declarations: " +
+                        visibility.fold(
+                            ifPublic = { "public" },
+                            ifInternal = { "internal" },
+                        ),
+                    invalidSubclass,
+                )
+                return null
+            }
+
+            subclasses
                 .map { subclass ->
                     val identifier = subclass.simpleName.asString()
                     val subclassClassName = subclass.toClassName()
@@ -164,7 +213,7 @@ fun FoldInfo.Companion.create(
                                 .filter { property ->
                                     property
                                         .modifiers
-                                        .none { it in nonPublicModifiers }
+                                        .none { it in nonPublicPropertyModifiers }
                                 }
                                 .associateBy { it.simpleName.asString() }
 
@@ -220,6 +269,7 @@ fun FoldInfo.Companion.create(
                 nonEmptyEntries = nonEmptyEntries,
                 ordinal = ordinal,
                 name = name,
+                visibility = visibility,
             )
         }
 }

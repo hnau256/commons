@@ -10,6 +10,7 @@ import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeVariableName
+import org.hnau.commons.gen.common.modifiers
 import org.hnau.commons.gen.fold.processor.info.FoldInfo
 import org.hnau.commons.gen.fold.processor.info.generator.utils.className
 import org.hnau.commons.gen.fold.processor.info.generator.utils.isEnum
@@ -34,6 +35,7 @@ fun FoldInfo.toFoldRawFunSpec(): FunSpec {
     return FunSpec
         .builder("foldRaw")
         .apply {
+            modifiers += visibility.modifiers
             modifiers += KModifier.INLINE
 
             typeVariables += returnType
@@ -93,6 +95,7 @@ private fun FoldInfo.toVariantPropertySpec(
     return PropertySpec
         .builder(propertyName, type)
         .apply {
+            modifiers += visibility.modifiers
             classTypeVars.forEach { addTypeVariable(it) }
 
             receiver(
@@ -163,6 +166,7 @@ fun FoldInfo.toNonEmptyEntriesPropertySpecs(): List<PropertySpec> {
             name = "nonEmptyEntries",
             type = nonEmptyListType,
         )
+        .addModifiers(*visibility.modifiers.toTypedArray())
         .receiver(className.nestedClass("Companion"))
         .getter(
             FunSpec
@@ -181,6 +185,7 @@ fun FoldInfo.toFoldFunSpec(): FunSpec {
     return FunSpec
         .builder("fold")
         .apply {
+            modifiers += visibility.modifiers
             modifiers += KModifier.INLINE
 
             typeVariables += returnType
