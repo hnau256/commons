@@ -89,7 +89,7 @@ class AmountModel(
     private val skeleton: Skeleton,
 ) {
 
-    @Pipe
+    @Pipe(fromArguments = true)
     interface Dependencies {
         val formatter: AmountFormatter
 
@@ -129,7 +129,7 @@ class AmountProjector(
     private val dependencies: Dependencies,
 ) {
 
-    @Pipe
+    @Pipe(fromArguments = true)
     interface Dependencies {
         val localization: Localization
 
@@ -168,7 +168,8 @@ class AmountProjector(
 
 - `val` — зависимости, нужные текущему уровню;
 - `fun` — зависимости вложенных уровней;
-- `@Pipe` генерирует `Dependencies.impl(...)`; для этого в `Dependencies` нужен `companion object`;
+- `@Pipe` и режимы `fromArguments`/`fromInputs` описаны в `KOTLIN.md`, раздел `@Pipe`;
+- если `Dependencies.impl(...)` вызывается напрямую, интерфейсу нужен `@Pipe(fromArguments = true)` и `companion object`;
 - `impl` вызывается только в composition root;
 - `CoroutineScope` и `Skeleton` передаются в конструктор, а не через `Dependencies`.
 

@@ -748,61 +748,114 @@ enum class Side {
 - `@Fold` — `fold`/`foldRaw`.
 - `@EnumValues` — значения и мапперы для `enum`.
 - `@SealUp` + `@Variant` — собственный `sealed` вокруг набора типов.
-- `@Pipe` — dependency injection.
+- `@Pipe` — dependency injection; `fromArguments`/`fromInputs` управляют генерацией публичной точки входа.
 
 Сгенерированный код не редактируется вручную.
 
 ## `@Pipe`
 
-`@Pipe` — только для `interface`. `Dependencies` объявляется рядом с потребителем, обычно вложенным:
+`@Pipe` — dependency injection для любого слоя программы: composition root, база данных, processor, server, client, UI, модели, презентеры. Он не привязан к `CoroutineScope`, `Skeleton` или application-моделям — это лишь один из вариантов использования.
+
+`Dependencies` объявляется рядом с потребителем, обычно вложенным:
 
 ```kotlin
-class TransactionModel(
-    private val scope: CoroutineScope,
+class UsersProcessor(
     private val dependencies: Dependencies,
-    private val skeleton: Skeleton,
 ) {
 
-    @Pipe(
-        fromArguments = true,
-        fromInputs = true,
-    )
+    @Pipe
     interface Dependencies {
-        val budgetRepository: BudgetRepository
-
-        fun comment(): CommentModel.Dependencies
-        fun type(): TypeModel.Dependencies
-
-        companion object
+        val dbAccessor: DBAccessor
+        val settings: Settings
     }
 }
 ```
 
-- `fromArguments = true` — генерирует `Dependencies.impl(...)` с позиционными аргументами. Для этого нужен `companion object`. Если внешних аргументов нет, генерируется `val Dependencies.Companion.impl`.
-- `fromInputs = true` — генерирует публичный `...Inputs` и `...Inputs.to<ИмяИнтерфейса>()` с видимостью исходного интерфейса. Например, `RootModelDependenciesInputs.toRootModelDependencies()`.
-- Без аргументов `...Impl` и `...Inputs` — обычные классы; с аргументами — `data class`.
-- Флаги независимы и могут использоваться вместе.
-
-```kotlin
-val model = TransactionModel(
-    scope = scope,
-    dependencies = TransactionModel.Dependencies.impl(
-        budgetRepository = budgetRepository,
-    ),
-    skeleton = skeleton,
-)
-```
-
 - `@Pipe` ставится только на `interface`.
-- `val` — зависимости текущего уровня; `fun` — зависимости вложенных уровней.
-- `CoroutineScope` и `Skeleton` передаются аргументами конструктора, а не через `Dependencies`.
+- `val` — зависимости текущего уровня; `fun` — зависимости вложенных уровней графа.
 - В одном `Dependencies` не должно быть двух свойств одного типа.
 - В одной фабричной функции не должно быть двух параметров одного типа.
 - Возвращаемый тип фабричной функции должен быть классом/интерфейсом с реализацией `@Pipe`.
-- `Dependencies.impl(...)` вызывается только в composition root.
+- Генератор разворачивает дерево зависимостей: внешние входы передаются в корень, а листья получают их автоматически.
 - Ручная реализация `Dependencies` и ручная сборка графа запрещены.
-- Генератор разворачивает дерево зависимостей: в `impl` передаются значения текущего уровня и всех вложенных `fun`-зависимостей.
-- `fromInputs = true` требует, чтобы все внешние типы зависимостей были `public`.
+- Сгенерированный `...Impl` не редактируется вручную.
+- Generic `@Pipe`-интерфейсы не поддерживаются.
+
+Тип-ключевание — осознанное ограничение: один тип = одна роль в графе. Если нужны две разные сущности одного типа, это сигнал ввести разные доменные типы (`value class`), вынести значение в параметр фабричного метода или развести графы по модулям.
+
+### Режимы генерации
+
+Видимость сгенерированных `...Impl` и `impl`/`to...` наследуется от исходного интерфейса. `...Inputs` всегда публичный.
+
+По умолчанию генерируется только `...Impl` — этого достаточно для внутренней сборки графа.
+
+#### `fromArguments = true`
+
+Генерирует публичную точку входа для ручной сборки графа:
+
+```kotlin
+@Pipe(fromArguments = true)
+interface AppDependencies {
+    val dbFile: File
+    val settings: Settings
+
+    fun usersProcessor(
+        dbAccessor: DBAccessor,
+    ): UsersProcessor.Dependencies
+
+    companion object
+}
+```
+
+```kotlin
+val dependencies = AppDependencies.impl(
+    dbFile = dbFile,
+    settings = settings,
+)
+```
+
+- требует `companion object`, иначе ошибка KSP;
+- без аргументов генерируется `val AppDependencies.Companion.impl`;
+- с аргументами — `fun AppDependencies.Companion.impl(...)`;
+- вызов разрешён только в composition root.
+
+#### `fromInputs = true`
+
+Генерирует публичный плоский набор внешних зависимостей и преобразование из него. Companion object не требуется:
+
+```kotlin
+@Pipe(fromInputs = true)
+interface ClientDependencies {
+    val httpClient: HttpClient
+    val serverUrl: String
+}
+```
+
+```kotlin
+val dependencies = ClientDependenciesInputs(
+    httpClient = httpClient,
+    serverUrl = serverUrl,
+).toClientDependencies()
+```
+
+- `...Inputs` — `data class` с аргументами; без аргументов — обычный `class`;
+- `...Inputs.to<ИмяИнтерфейса>()` имеет видимость исходного интерфейса;
+- для использования из другого модуля интерфейс должен быть `public`;
+- все внешние типы в `Inputs` должны быть `public`, иначе ошибка KSP.
+
+Флаги независимы и могут использоваться вместе. Пустой список зависимостей допустим: тогда `...Impl` — обычный `class`, а не `data class`.
+
+### Межмодульная граница
+
+`@Pipe` не должен протекать наружу внутренним деревом зависимостей. Публичный API модуля — это его модели/сервисы и явный вход:
+
+- внутренний граф: `Dependencies` и сгенерированные `...Impl`/`impl` объявляются `internal`;
+- публичная граница: `public`-фасад с `fromInputs`, возвращающий только публичные входные типы, или публичная фабрика;
+- публичный конструктор/фабрика не должны принимать `internal`-`Dependencies`.
+
+Если фабричный метод одного модуля возвращает `Dependencies` из другого модуля, сгенерированный `...Impl` ищется в зависимом модуле. Это работает, пока интерфейс и его `Impl` публичны; `internal`-зависимости не пересекают границу модуля.
+
+`fromInputs` удобно использовать как публичный вход в модуль: снаружи виден только `Inputs` с публичными входами, а Pipe-граф остаётся внутренним. Если сам `Dependencies` объявлен `internal`, преобразование `to...` тоже `internal` — тогда его вызывает публичная фабрика или конструктор самого модуля, принимающий `Inputs`.
 
 ## `@SealUp`
 
