@@ -4,7 +4,7 @@ import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.LambdaTypeName
 import com.squareup.kotlinpoet.TypeVariableName
-import org.hnau.commons.gen.kotlin.codeBlock
+import org.hnau.commons.gen.common.codeBlock
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.className
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.fold

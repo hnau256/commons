@@ -14,9 +14,10 @@ import com.squareup.kotlinpoet.ksp.toAnnotationSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
-import org.hnau.commons.gen.fold.processor.AnnotationInfo
+import org.hnau.commons.gen.fold.processor.annotationInfo
 import org.hnau.commons.gen.fold.processor.info.FoldInfo
-import org.hnau.commons.gen.kotlin.arguments
+import org.hnau.commons.gen.common.hasCompanionObject
+import org.hnau.commons.gen.common.arguments
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.ifNull
 import com.squareup.kotlinpoet.ksp.toTypeName as kspToTypeName
@@ -48,16 +49,13 @@ fun FoldInfo.Companion.create(
 
     val foldAnnotation = classDeclaration
         .annotations
-        .firstOrNull { it.shortName.asString() == AnnotationInfo.simpleName }
+        .firstOrNull { it.shortName.asString() == annotationInfo.simpleName }
         .ifNull {
-            logger.error("Unable find @${AnnotationInfo.simpleName} annotation", classDeclaration)
+            logger.error("Unable find @${annotationInfo.simpleName} annotation", classDeclaration)
             return null
         }
 
-    val hasCompanionObject = classDeclaration
-        .declarations
-        .filterIsInstance<KSClassDeclaration>()
-        .any { it.isCompanionObject }
+    val hasCompanionObject = classDeclaration.hasCompanionObject
 
     val foldArguments = foldAnnotation.arguments(logger)
 
@@ -70,7 +68,7 @@ fun FoldInfo.Companion.create(
 
     if (nonEmptyEntries && !isEnum) {
         logger.error(
-            "@${AnnotationInfo.simpleName}(nonEmptyEntries = true) can be used only with enum classes",
+            "@${annotationInfo.simpleName}(nonEmptyEntries = true) can be used only with enum classes",
             classDeclaration,
         )
         return null
@@ -78,7 +76,7 @@ fun FoldInfo.Companion.create(
 
     if (nonEmptyEntries && !hasCompanionObject) {
         logger.error(
-            "@${AnnotationInfo.simpleName}(nonEmptyEntries = true) requires enum class to have a companion object",
+            "@${annotationInfo.simpleName}(nonEmptyEntries = true) requires enum class to have a companion object",
             classDeclaration,
         )
         return null
@@ -104,7 +102,7 @@ fun FoldInfo.Companion.create(
             "name".takeIf { name },
         )
         logger.error(
-            "@${AnnotationInfo.simpleName}(${parameters.joinToString { "$it = true" }}) " +
+            "@${annotationInfo.simpleName}(${parameters.joinToString { "$it = true" }}) " +
                 "can be used only with sealed classes or interfaces: " +
                 "enum entries already provide ordinal and name",
             classDeclaration,

@@ -13,13 +13,3 @@ internal fun KSName(
 
     override fun getShortName(): String = simpleName
 }
-
-internal val KSName.log: String
-    get() = asString()
-
-internal val KSName.packageName: String
-    get() {
-        val full = getQualifier()
-        val short = getShortName()
-        return full.removeSuffix(short).dropLast(1)
-    }

@@ -7,9 +7,10 @@ import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSValueParameter
+import org.hnau.commons.gen.common.hasCompanionObject
 import org.hnau.commons.gen.pipe.processor.data.Argument
 import org.hnau.commons.gen.pipe.processor.ext.commonType
-import org.hnau.commons.gen.pipe.processor.utils.PipeAnnotationClassInfo
+import org.hnau.commons.gen.pipe.processor.utils.annotationInfo
 
 internal fun InterfaceToImplement.Companion.create(
     annotated: KSAnnotated,
@@ -17,7 +18,7 @@ internal fun InterfaceToImplement.Companion.create(
 
     val interfaceToImplement = (annotated as? KSClassDeclaration)
         ?.takeIf { it.classKind == ClassKind.INTERFACE }
-        ?: error("@${PipeAnnotationClassInfo.simpleName} annotation suitable only for interfaces, got $annotated")
+        ?: error("@${annotationInfo.simpleName} annotation suitable only for interfaces, got $annotated")
 
     return InterfaceToImplement(
         file = annotated.containingFile!!,
@@ -41,9 +42,7 @@ internal fun InterfaceToImplement.Companion.create(
                 )
             }
             .toList(),
-        hasCompanionObject = interfaceToImplement
-            .declarations
-            .any { it is KSClassDeclaration && it.isCompanionObject },
+        hasCompanionObject = interfaceToImplement.hasCompanionObject,
     )
 }
 

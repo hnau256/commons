@@ -5,7 +5,7 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
-import org.hnau.commons.gen.sealup.processor.sealedinfo.CreateResult
+import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.builder.create
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.generateCode
@@ -18,7 +18,7 @@ class SymbolProcessor(
     override fun process(
         resolver: Resolver,
     ): List<KSAnnotated> = resolver
-        .getSymbolsWithAnnotation(AnnotationInfo.nameWithPackage)
+        .getSymbolsWithAnnotation(annotationInfo.nameWithPackage)
         .fold(initial = emptyList()) { deferred, annotated ->
             when (val result = SealedInfo.create(logger, annotated)) {
                 is CreateResult.Success -> {

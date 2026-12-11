@@ -1,4 +1,4 @@
-package org.hnau.commons.gen.kotlin
+package org.hnau.commons.gen.common
 
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock

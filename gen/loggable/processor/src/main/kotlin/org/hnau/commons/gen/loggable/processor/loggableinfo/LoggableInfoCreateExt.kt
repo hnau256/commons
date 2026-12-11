@@ -1,7 +1,7 @@
 package org.hnau.commons.gen.loggable.processor.loggableinfo
 
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import org.hnau.commons.gen.loggable.processor.AnnotationInfo
+import org.hnau.commons.gen.loggable.processor.annotationInfo
 import org.hnau.commons.kotlin.castOrNull
 import org.hnau.commons.kotlin.ifNull
 
@@ -28,7 +28,7 @@ internal fun LoggableInfo.Companion.create(
 
         tag = classDeclaration
             .annotations
-            .first { it.shortName.asString() == AnnotationInfo.simpleName }
+            .first { it.shortName.asString() == annotationInfo.simpleName }
             .arguments
             .find { it.name?.asString() == "tag" }
             ?.value.castOrNull<String>()

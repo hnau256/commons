@@ -8,6 +8,7 @@ import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
+import org.hnau.commons.gen.common.writeTo
 import org.hnau.commons.kotlin.ifTrue
 
 internal fun LoggableInfo.generateCode(codeGenerator: CodeGenerator) {
@@ -61,17 +62,13 @@ internal fun LoggableInfo.generateCode(codeGenerator: CodeGenerator) {
         .addProperty(loggerProperty)
         .build()
 
-    codeGenerator
-        .createNewFile(
-            dependencies = Dependencies(
-                aggregating = false,
-                sources = listOfNotNull(loggableClassDeclaration.containingFile).toTypedArray(),
-            ),
-            packageName = classPackage,
-            fileName = fileName,
-        )
-        .bufferedWriter()
-        .use(fileSpec::writeTo)
+    fileSpec.writeTo(
+        codeGenerator = codeGenerator,
+        dependencies = Dependencies(
+            aggregating = false,
+            sources = listOfNotNull(loggableClassDeclaration.containingFile).toTypedArray(),
+        ),
+    )
 }
 
 private val loggerClassName: ClassName =

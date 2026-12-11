@@ -6,7 +6,7 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import org.hnau.commons.gen.kotlin.processDeferrableSymbols
+import org.hnau.commons.gen.common.processDeferrableSymbols
 import org.hnau.commons.gen.loggable.processor.loggableinfo.LoggableInfo
 import org.hnau.commons.gen.loggable.processor.loggableinfo.create
 import org.hnau.commons.gen.loggable.processor.loggableinfo.generateCode
@@ -21,14 +21,14 @@ internal class SymbolProcessor(
         resolver: Resolver,
     ): List<KSAnnotated> = processDeferrableSymbols(
         resolver = resolver,
-        annotationName = AnnotationInfo.nameWithPackage,
+        annotationName = annotationInfo.nameWithPackage,
         create = { annotated ->
             annotated
                 .castOrNull<KSClassDeclaration>()
                 ?.let(LoggableInfo.Companion::create)
                 ?: run {
                     logger.error(
-                        message = "@${AnnotationInfo.simpleName} can only be applied to classes",
+                        message = "@${annotationInfo.simpleName} can only be applied to classes",
                         symbol = annotated,
                     )
                     null

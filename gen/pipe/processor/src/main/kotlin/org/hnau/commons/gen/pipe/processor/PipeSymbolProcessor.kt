@@ -6,11 +6,11 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
-import org.hnau.commons.gen.kotlin.processDeferrableSymbols
+import org.hnau.commons.gen.common.processDeferrableSymbols
 import org.hnau.commons.gen.pipe.processor.impl.InterfaceToImplement
 import org.hnau.commons.gen.pipe.processor.impl.create
 import org.hnau.commons.gen.pipe.processor.impl.implement
-import org.hnau.commons.gen.pipe.processor.utils.PipeAnnotationClassInfo
+import org.hnau.commons.gen.pipe.processor.utils.annotationInfo
 
 class PipeSymbolProcessor(
     private val codeGenerator: CodeGenerator,
@@ -22,7 +22,7 @@ class PipeSymbolProcessor(
     ): List<KSAnnotated> {
         val result = processDeferrableSymbols(
             resolver = resolver,
-            annotationName = PipeAnnotationClassInfo.nameWithPackage,
+            annotationName = annotationInfo.nameWithPackage,
             create = { annotated ->
                 InterfaceToImplement.create(
                     annotated = annotated,

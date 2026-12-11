@@ -6,10 +6,10 @@ import com.google.devtools.ksp.symbol.ClassKind
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import org.hnau.commons.gen.enumvalues.annotations.EnumValues
-import org.hnau.commons.gen.enumvalues.processor.AnnotationInfo
+import org.hnau.commons.gen.enumvalues.processor.annotationInfo
 import org.hnau.commons.gen.enumvalues.processor.info.EnumValuesInfo
-import org.hnau.commons.gen.kotlin.arguments
-import org.hnau.commons.gen.kotlin.stickedName
+import org.hnau.commons.gen.common.arguments
+import org.hnau.commons.gen.common.stickedName
 import org.hnau.commons.kotlin.ifNull
 
 fun EnumValuesInfo.Companion.create(
@@ -29,9 +29,9 @@ fun EnumValuesInfo.Companion.create(
 
     val enumValuesAnnotation = classDeclaration
         .annotations
-        .firstOrNull { it.shortName.asString() == AnnotationInfo.simpleName }
+        .firstOrNull { it.shortName.asString() == annotationInfo.simpleName }
         .ifNull {
-            logger.error("Unable find @${AnnotationInfo.simpleName} annotation", classDeclaration)
+            logger.error("Unable find @${annotationInfo.simpleName} annotation", classDeclaration)
             return null
         }
 

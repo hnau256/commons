@@ -15,7 +15,7 @@ import org.hnau.commons.gen.fold.processor.info.generator.utils.className
 import org.hnau.commons.gen.fold.processor.info.generator.utils.isEnum
 import org.hnau.commons.gen.fold.processor.info.generator.utils.nonEmptyEntriesPropertyName
 import org.hnau.commons.gen.fold.processor.info.generator.utils.uppercasedIdentifier
-import org.hnau.commons.gen.kotlin.codeBlock
+import org.hnau.commons.gen.common.codeBlock
 
 private val nonEmptyListClassName = ClassName("arrow.core", "NonEmptyList")
 

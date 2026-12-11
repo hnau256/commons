@@ -8,9 +8,9 @@ import com.google.devtools.ksp.symbol.KSName
 import org.hnau.commons.gen.pipe.processor.data.Argument
 import org.hnau.commons.gen.pipe.processor.ext.argumants
 import org.hnau.commons.gen.pipe.processor.ext.implementationName
-import org.hnau.commons.gen.pipe.processor.ext.log
-import org.hnau.commons.gen.pipe.processor.ext.packageName
-import org.hnau.commons.gen.pipe.processor.ext.qualifiedNameOrThrow
+import org.hnau.commons.gen.common.log
+import org.hnau.commons.gen.common.packageName
+import org.hnau.commons.gen.common.qualifiedNameOrThrow
 import org.hnau.commons.kotlin.ifNull
 
 internal data class ForeignDependentImplementation(

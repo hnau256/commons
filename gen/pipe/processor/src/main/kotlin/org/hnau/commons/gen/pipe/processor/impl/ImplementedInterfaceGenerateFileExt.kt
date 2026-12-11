@@ -18,7 +18,7 @@ import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeName
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
 import com.squareup.kotlinpoet.ksp.writeTo
-import org.hnau.commons.gen.pipe.processor.ext.packageName
+import org.hnau.commons.gen.common.packageName
 
 private fun KSName.toClassName(): ClassName = ClassName(
     packageName = packageName,

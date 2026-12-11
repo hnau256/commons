@@ -1,4 +1,4 @@
-package org.hnau.commons.gen.kotlin
+package org.hnau.commons.gen.common
 
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSAnnotated

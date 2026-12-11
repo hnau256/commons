@@ -9,10 +9,10 @@ import com.google.devtools.ksp.symbol.KSAnnotation
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
-import org.hnau.commons.gen.kotlin.arguments
-import org.hnau.commons.gen.kotlin.resolve
-import org.hnau.commons.gen.kotlin.stickedName
-import org.hnau.commons.gen.sealup.processor.sealedinfo.CreateResult
+import org.hnau.commons.gen.common.arguments
+import org.hnau.commons.gen.common.resolve
+import org.hnau.commons.gen.common.stickedName
+import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.kotlin.castOrNull
 import org.hnau.commons.kotlin.ifNull

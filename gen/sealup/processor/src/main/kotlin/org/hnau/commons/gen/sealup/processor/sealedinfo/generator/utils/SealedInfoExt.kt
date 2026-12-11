@@ -5,7 +5,7 @@ import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toKModifier
-import org.hnau.commons.gen.kotlin.CodeBlockBuilderContext
+import org.hnau.commons.gen.common.CodeBlockBuilderContext
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 
 val SealedInfo.packageName: String

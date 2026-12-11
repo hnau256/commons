@@ -7,16 +7,6 @@ import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Visibility
 
-sealed interface CreateResult<out T> {
-    data class Success<T>(
-        val value: T,
-    ) : CreateResult<T>
-
-    data object Deferred : CreateResult<Nothing>
-
-    data object Error : CreateResult<Nothing>
-}
-
 data class SealedInfo(
     val parent: KSClassDeclaration,
     val variants: NonEmptyList<Variant>,

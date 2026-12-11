@@ -10,10 +10,10 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.validate
-import org.hnau.commons.gen.kotlin.arguments
-import org.hnau.commons.gen.kotlin.nameWithoutPackage
-import org.hnau.commons.gen.sealup.processor.AnnotationInfo
-import org.hnau.commons.gen.sealup.processor.sealedinfo.CreateResult
+import org.hnau.commons.gen.common.arguments
+import org.hnau.commons.gen.common.nameWithoutPackage
+import org.hnau.commons.gen.sealup.processor.annotationInfo
+import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.kotlin.ifNull
 import org.hnau.commons.kotlin.ifTrue
@@ -47,9 +47,9 @@ fun SealedInfo.Companion.create(
 
     val sealUpAnnotation = classDeclaration
         .annotations
-        .firstOrNull { it.shortName.asString() == AnnotationInfo.simpleName }
+        .firstOrNull { it.shortName.asString() == annotationInfo.simpleName }
         .ifNull {
-            logger.error("Unable find @${AnnotationInfo.simpleName} annotation", classDeclaration)
+            logger.error("Unable find @${annotationInfo.simpleName} annotation", classDeclaration)
             return CreateResult.Error
         }
 

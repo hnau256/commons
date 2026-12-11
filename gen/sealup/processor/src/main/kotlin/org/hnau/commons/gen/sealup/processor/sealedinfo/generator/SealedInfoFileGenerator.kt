@@ -3,6 +3,7 @@ package org.hnau.commons.gen.sealup.processor.sealedinfo.generator
 import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.Dependencies
 import com.squareup.kotlinpoet.FileSpec
+import org.hnau.commons.gen.common.writeTo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.packageName
 
@@ -34,27 +35,20 @@ fun SealedInfo.generateCode(
         }
         .build()
 
-    codeGenerator
-        .createNewFile(
-            dependencies = Dependencies(
-                aggregating = false,
-                sources = buildList {
-                    add(parent.containingFile)
-                    addAll(
-                        variants.mapNotNull { variant ->
-                            variant.wrapped?.type?.declaration?.containingFile
-                        }
-                    )
-                }
-                    .filterNotNull()
-                    .toTypedArray(),
-            ),
-            packageName = packageName,
-            fileName = sealedInterfaceName,
-        )
-        .use { out ->
-            out
-                .writer()
-                .use { writer -> file.writeTo(writer) }
-        }
+    file.writeTo(
+        codeGenerator = codeGenerator,
+        dependencies = Dependencies(
+            aggregating = false,
+            sources = buildList {
+                add(parent.containingFile)
+                addAll(
+                    variants.mapNotNull { variant ->
+                        variant.wrapped?.type?.declaration?.containingFile
+                    }
+                )
+            }
+                .filterNotNull()
+                .toTypedArray(),
+        ),
+    )
 }

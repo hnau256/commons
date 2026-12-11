@@ -5,7 +5,7 @@ plugins {
 
 dependencies {
     implementation(project(":kotlin"))
-    implementation(project(":gen:kotlin"))
+    implementation(project(":gen:common"))
     implementation(project(":gen:sealup:annotations"))
     implementation(hnau.ksp.api)
     implementation(hnau.kotlinpoet.core)

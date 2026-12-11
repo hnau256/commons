@@ -6,8 +6,8 @@ import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import org.hnau.commons.gen.pipe.processor.data.Argument
 import org.hnau.commons.gen.pipe.processor.ext.commonType
-import org.hnau.commons.gen.pipe.processor.ext.log
-import org.hnau.commons.gen.pipe.processor.ext.qualifiedNameOrThrow
+import org.hnau.commons.gen.common.log
+import org.hnau.commons.gen.common.qualifiedNameOrThrow
 
 internal fun Iterable<InterfaceToImplement>.implement(
     resolver: Resolver,

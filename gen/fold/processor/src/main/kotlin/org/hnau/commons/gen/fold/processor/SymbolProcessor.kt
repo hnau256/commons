@@ -8,7 +8,7 @@ import com.google.devtools.ksp.symbol.KSAnnotated
 import org.hnau.commons.gen.fold.processor.info.FoldInfo
 import org.hnau.commons.gen.fold.processor.info.builder.create
 import org.hnau.commons.gen.fold.processor.info.generator.generateCode
-import org.hnau.commons.gen.kotlin.processDeferrableSymbols
+import org.hnau.commons.gen.common.processDeferrableSymbols
 
 class SymbolProcessor(
     private val codeGenerator: CodeGenerator,
@@ -19,7 +19,7 @@ class SymbolProcessor(
         resolver: Resolver,
     ): List<KSAnnotated> = processDeferrableSymbols(
         resolver = resolver,
-        annotationName = AnnotationInfo.nameWithPackage,
+        annotationName = annotationInfo.nameWithPackage,
         create = { annotated ->
             FoldInfo.create(
                 logger = logger,

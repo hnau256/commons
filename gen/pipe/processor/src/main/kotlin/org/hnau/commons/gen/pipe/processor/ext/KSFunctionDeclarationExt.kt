@@ -1,6 +1,7 @@
 package org.hnau.commons.gen.pipe.processor.ext
 
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
+import org.hnau.commons.gen.common.log
 import org.hnau.commons.gen.pipe.processor.data.Argument
 
 internal val KSFunctionDeclaration.argumants: List<Argument>
