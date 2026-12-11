@@ -22,17 +22,19 @@ internal class SymbolProcessor(
     ): List<KSAnnotated> = processDeferrableSymbols(
         resolver = resolver,
         annotationName = annotationInfo.nameWithPackage,
-        create = { annotated ->
-            annotated
-                .castOrNull<KSClassDeclaration>()
-                ?.let(LoggableInfo.Companion::create)
-                ?: run {
-                    logger.error(
-                        message = "@${annotationInfo.simpleName} can only be applied to classes",
-                        symbol = annotated,
-                    )
-                    null
-                }
+        create = create@{ annotated ->
+            val classDeclaration = annotated.castOrNull<KSClassDeclaration>()
+            if (classDeclaration == null) {
+                logger.error(
+                    message = "@${annotationInfo.simpleName} can only be applied to classes",
+                    symbol = annotated,
+                )
+                return@create null
+            }
+            LoggableInfo.create(
+                logger = logger,
+                classDeclaration = classDeclaration,
+            )
         },
         generate = { loggableInfo ->
             loggableInfo.generateCode(codeGenerator)
