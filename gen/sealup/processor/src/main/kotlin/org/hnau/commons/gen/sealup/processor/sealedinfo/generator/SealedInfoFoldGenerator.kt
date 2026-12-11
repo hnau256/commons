@@ -9,7 +9,7 @@ import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.className
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.fold
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.uppercasedIdentifier
-import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.visibility
+import org.hnau.commons.gen.common.modifiers
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.wrapperClassName
 
 fun SealedInfo.toFoldFuncSpec(): FunSpec {
@@ -18,7 +18,7 @@ fun SealedInfo.toFoldFuncSpec(): FunSpec {
         .builder("fold")
         .apply {
             modifiers += KModifier.INLINE
-            visibility?.let { modifiers += it }
+            modifiers += visibility.modifiers
 
             typeVariables += resultType
 

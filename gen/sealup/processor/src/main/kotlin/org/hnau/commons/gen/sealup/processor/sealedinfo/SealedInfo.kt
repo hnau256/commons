@@ -6,6 +6,7 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import com.google.devtools.ksp.symbol.KSTypeParameter
 import com.google.devtools.ksp.symbol.Visibility
+import org.hnau.commons.gen.common.Visibility as CodegenVisibility
 
 data class SealedInfo(
     val parent: KSClassDeclaration,
@@ -17,6 +18,7 @@ data class SealedInfo(
     val fold: Boolean,
     val factoryMethods: ParentExtension?,
     val overrides: List<Override>,
+    val visibility: CodegenVisibility,
 ) {
     data class ParentExtension(
         val companion: KSClassDeclaration,

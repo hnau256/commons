@@ -11,7 +11,7 @@ import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.SealInfoCodeGeneratorConstants
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.className
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.parentClassName
-import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.visibility
+import org.hnau.commons.gen.common.modifiers
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.variant.toTypeSpec
 
 
@@ -19,7 +19,7 @@ fun SealedInfo.toTypeSpec(): TypeSpec = TypeSpec
     .interfaceBuilder(className)
     .apply {
         modifiers += KModifier.SEALED
-        visibility?.let { modifiers += it }
+        modifiers += visibility.modifiers
         addSuperinterface(parentClassName)
 
         if (ordinal) {

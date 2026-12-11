@@ -12,7 +12,7 @@ import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.className
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.companionClassName
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.fold
-import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.visibility
+import org.hnau.commons.gen.common.modifiers
 import org.hnau.commons.gen.sealup.processor.sealedinfo.generator.utils.wrapperClassName
 import org.hnau.commons.kotlin.ifTrue
 
@@ -94,7 +94,7 @@ private fun SealedInfo.Variant.toFactoryFuncSpec(
 ): FunSpec = FunSpec
     .builder(wrapperIdentifier)
     .apply {
-        info.visibility?.let { modifiers += it }
+        modifiers += info.visibility.modifiers
 
         receiver(parentExtension.companionClassName)
         returns(wrapperClassName)
@@ -125,7 +125,7 @@ private fun SealedInfo.Variant.toConstructorFactoryFuncSpec(
     return FunSpec
         .builder(wrapperIdentifier)
         .apply {
-            info.visibility?.let { modifiers += it }
+            modifiers += info.visibility.modifiers
 
             receiver(parentExtension.companionClassName)
             returns(wrapperClassName)

@@ -11,6 +11,8 @@ import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.validate
 import org.hnau.commons.gen.common.arguments
+import org.hnau.commons.gen.common.fold
+import org.hnau.commons.gen.common.generatedVisibility
 import org.hnau.commons.gen.common.nameWithoutPackage
 import org.hnau.commons.gen.sealup.processor.annotationInfo
 import org.hnau.commons.gen.common.CreateResult
@@ -44,6 +46,21 @@ fun SealedInfo.Companion.create(
         logger.error("Unable to seal up interface with type parameters", classDeclaration)
         return CreateResult.Error
     }
+
+    val visibility = classDeclaration
+        .generatedVisibility()
+        .fold(
+            ifLeft = { unsupportedVisibility ->
+                logger.error(
+                    "@${annotationInfo.simpleName} does not support " +
+                        "${unsupportedVisibility.name.lowercase()} declarations: " +
+                        "generated file cannot access them",
+                    classDeclaration,
+                )
+                return CreateResult.Error
+            },
+            ifRight = { it },
+        )
 
     val sealUpAnnotation = classDeclaration
         .annotations
@@ -159,6 +176,7 @@ fun SealedInfo.Companion.create(
                 ?: return CreateResult.Error,
             overrides = overrides,
             factoryMethods = factoryMethods,
+            visibility = visibility,
         )
     )
 }
