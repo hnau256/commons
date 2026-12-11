@@ -17,7 +17,7 @@ class RootProjector internal constructor(
     model: RootModel,
 ) {
 
-    @Pipe
+    @Pipe(fromArguments = true)
     internal interface Dependencies {
 
         fun stack(): RootStackProjector.Dependencies

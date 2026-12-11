@@ -1,15 +1,16 @@
 package org.hnau.commons.gen.pipe.processor.impl
 
 import com.google.devtools.ksp.processing.CodeGenerator
+import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.KSName
 import com.google.devtools.ksp.symbol.KSTypeParameter
+import arrow.core.NonEmptyList
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.CodeBlock
 import com.squareup.kotlinpoet.FileSpec
 import com.squareup.kotlinpoet.FunSpec
 import com.squareup.kotlinpoet.KModifier
 import com.squareup.kotlinpoet.ParameterSpec
-import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
 import com.squareup.kotlinpoet.PropertySpec
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.TypeVariableName
@@ -20,6 +21,11 @@ import com.squareup.kotlinpoet.ksp.toTypeVariableName
 import com.squareup.kotlinpoet.ksp.writeTo
 import org.hnau.commons.gen.common.modifiers
 import org.hnau.commons.gen.common.packageName
+import org.hnau.commons.gen.pipe.processor.data.Argument
+import org.hnau.commons.gen.pipe.processor.ext.isPubliclyVisible
+import org.hnau.commons.gen.pipe.processor.utils.annotationInfo
+import org.hnau.commons.kotlin.foldBoolean
+import org.hnau.commons.kotlin.foldNullable
 
 private fun KSName.toClassName(): ClassName = ClassName(
     packageName = packageName,
@@ -44,13 +50,107 @@ private fun KSTypeParameter.toTypeVariableNameLocal(): TypeVariableName {
     )
 }
 
+private fun ImplementedInterface.toInputsTypeSpec(
+    inputsArguments: NonEmptyList<Argument>?,
+    inputsClassName: ClassName,
+    typeParameterResolver: TypeParameterResolver,
+): TypeSpec = inputsArguments.foldNullable(
+    ifNull = {
+        TypeSpec
+            .classBuilder(inputsClassName)
+            .build()
+    },
+    ifNotNull = { arguments ->
+        TypeSpec
+            .classBuilder(inputsClassName)
+            .addModifiers(KModifier.DATA)
+            .primaryConstructor(
+                FunSpec
+                    .constructorBuilder()
+                    .addParameters(
+                        arguments.map { argument ->
+                            ParameterSpec(
+                                name = argument.name,
+                                type = argument.type.toTypeName(typeParameterResolver),
+                            )
+                        },
+                    )
+                    .build()
+            )
+            .addProperties(
+                arguments.map { argument ->
+                    PropertySpec
+                        .builder(
+                            name = argument.name,
+                            type = argument.type.toTypeName(typeParameterResolver),
+                        )
+                        .initializer(argument.name)
+                        .build()
+                },
+            )
+            .build()
+    },
+)
+
+private fun ImplementedInterface.toInputsDependenciesFunSpec(
+    inputsArguments: NonEmptyList<Argument>?,
+    inputsClassName: ClassName,
+    interfaceClass: ClassName,
+): FunSpec = FunSpec
+    .builder("to" + interfaceClass.simpleNames.joinToString(""))
+    .addModifiers(*interfaceToImplement.visibility.modifiers.toTypedArray())
+    .receiver(inputsClassName)
+    .returns(interfaceClass)
+    .addCode(
+        inputsArguments.foldNullable(
+            ifNull = {
+                CodeBlock.of(
+                    "return %T()",
+                    impl.toClassName(),
+                )
+            },
+            ifNotNull = { arguments ->
+                CodeBlock
+                    .builder()
+                    .add("return %T(\n", impl.toClassName())
+                    .apply {
+                        arguments.forEach { argument ->
+                            add("%N = %N,\n", argument.name, argument.name)
+                        }
+                    }
+                    .add(")")
+                    .build()
+            },
+        )
+    )
+    .build()
+
 internal fun ImplementedInterface.generateFile(
     codeGenerator: CodeGenerator,
+    logger: KSPLogger,
 ) {
+
+    if (interfaceToImplement.fromInputs) {
+        val nonPublicArgument = arguments?.firstOrNull { argument ->
+            !argument.type.isPubliclyVisible()
+        }
+        if (nonPublicArgument != null) {
+            logger.error(
+                "@${annotationInfo.simpleName}(fromInputs = true) requires public dependency types: " +
+                    "'${nonPublicArgument.name}' is not public",
+                interfaceToImplement.declaration,
+            )
+            return
+        }
+    }
 
     val interfaceClass = interfaceToImplement.declaration.toClassName()
     val packageName = interfaceClass.packageName
     val implClass = impl.toClassName()
+    val inputsClassName = ClassName(
+        packageName = packageName,
+        simpleNames = listOf(interfaceClass.simpleNames.joinToString("") + "Inputs"),
+    )
     val a = buildList {
         add(interfaceToImplement.declaration)
         addAll(
@@ -62,25 +162,15 @@ internal fun ImplementedInterface.generateFile(
             typeParameter.name.asString() to typeParameter.toTypeVariableName()
         }
         )
-    FileSpec
-        .builder(
-            packageName = packageName,
-            fileName = implClass.simpleName,
-        )
-        .addType(
+    val implTypeBuilder = arguments.foldNullable(
+        ifNull = {
             TypeSpec
                 .classBuilder(implClass)
-                .apply {
-                    modifiers += interfaceToImplement.visibility.modifiers
-                    if (arguments.isNotEmpty()) {
-                        addModifiers(KModifier.DATA)
-                    }
-                }
-                .addTypeVariables(
-                    interfaceToImplement.declaration.typeParameters.map { typeParameter ->
-                        typeParameter.toTypeVariableName(implTypeParametersResolver)
-                    }
-                )
+        },
+        ifNotNull = { arguments ->
+            TypeSpec
+                .classBuilder(implClass)
+                .addModifiers(KModifier.DATA)
                 .primaryConstructor(
                     FunSpec
                         .constructorBuilder()
@@ -125,18 +215,19 @@ internal fun ImplementedInterface.generateFile(
                             .build()
                     }
                 )
-                .addSuperinterface(
-                    interfaceClass.run {
-                        val typeArguments =
-                            interfaceToImplement.declaration.typeParameters.map { typeParameter ->
-                                typeParameter.toTypeVariableName(implTypeParametersResolver)
-                            }.takeIf { it.isNotEmpty() }
-                        when (typeArguments) {
-                            null -> this
-                            else -> parameterizedBy(typeArguments)
-                        }
-                    }
-                )
+        },
+    )
+    FileSpec
+        .builder(
+            packageName = packageName,
+            fileName = implClass.simpleName,
+        )
+        .addType(
+            implTypeBuilder
+                .apply {
+                    modifiers += interfaceToImplement.visibility.modifiers
+                }
+                .addSuperinterface(interfaceClass)
                 .addFunctions(
                     factoryMethods.map { method ->
                         FunSpec
@@ -152,16 +243,26 @@ internal fun ImplementedInterface.generateFile(
                             )
                             .returns(method.result.toTypeName())
                             .addCode(
-                                CodeBlock
-                                    .builder()
-                                    .add("return %T(\n", method.resultImpl.toClassName())
-                                    .apply {
-                                        method.dependentConstructorArguments.forEach { (key, value) ->
-                                            add("%N = %N,\n", key, value)
-                                        }
-                                    }
-                                    .add(")")
-                                    .build()
+                                method.dependentConstructorArguments.foldNullable(
+                                    ifNull = {
+                                        CodeBlock.of(
+                                            "return %T()",
+                                            method.resultImpl.toClassName(),
+                                        )
+                                    },
+                                    ifNotNull = { dependentConstructorArguments ->
+                                        CodeBlock
+                                            .builder()
+                                            .add("return %T(\n", method.resultImpl.toClassName())
+                                            .apply {
+                                                dependentConstructorArguments.forEach { (key, value) ->
+                                                    add("%N = %N,\n", key, value)
+                                                }
+                                            }
+                                            .add(")")
+                                            .build()
+                                    },
+                                )
                             )
                             .build()
                     }
@@ -169,34 +270,69 @@ internal fun ImplementedInterface.generateFile(
                 .build()
         )
         .apply {
-            if (interfaceToImplement.hasCompanionObject) {
+            if (interfaceToImplement.fromInputs) {
+                addType(
+                    toInputsTypeSpec(
+                        inputsArguments = arguments,
+                        inputsClassName = inputsClassName,
+                        typeParameterResolver = implTypeParametersResolver,
+                    ),
+                )
                 addFunction(
-                    FunSpec
-                        .builder("impl")
-                        .addModifiers(*interfaceToImplement.visibility.modifiers.toTypedArray())
-                        .receiver(interfaceClass.nestedClass("Companion"))
-                        .addParameters(
-                            arguments.map { argument ->
-                                ParameterSpec(
-                                    name = argument.name,
-                                    type = argument.type.toTypeName(implTypeParametersResolver),
+                    toInputsDependenciesFunSpec(
+                        inputsArguments = arguments,
+                        inputsClassName = inputsClassName,
+                        interfaceClass = interfaceClass,
+                    ),
+                )
+            }
+            if (interfaceToImplement.fromArguments) {
+                arguments.foldNullable(
+                    ifNull = {
+                        addProperty(
+                            PropertySpec
+                                .builder("impl", interfaceClass)
+                                .addModifiers(*interfaceToImplement.visibility.modifiers.toTypedArray())
+                                .receiver(interfaceClass.nestedClass("Companion"))
+                                .getter(
+                                    FunSpec
+                                        .getterBuilder()
+                                        .addCode("return %T()", implClass)
+                                        .build()
                                 )
-                            }
-                        )
-                        .returns(interfaceClass)
-                        .addCode(
-                            CodeBlock
-                                .builder()
-                                .add("return %T(\n", impl.toClassName())
-                                .apply {
-                                    arguments.forEach { (key) ->
-                                        add("%N = %N,\n", key, key)
-                                    }
-                                }
-                                .add(")")
                                 .build()
                         )
-                        .build()
+                    },
+                    ifNotNull = { arguments ->
+                        addFunction(
+                            FunSpec
+                                .builder("impl")
+                                .addModifiers(*interfaceToImplement.visibility.modifiers.toTypedArray())
+                                .receiver(interfaceClass.nestedClass("Companion"))
+                                .addParameters(
+                                    arguments.map { argument ->
+                                        ParameterSpec(
+                                            name = argument.name,
+                                            type = argument.type.toTypeName(implTypeParametersResolver),
+                                        )
+                                    }
+                                )
+                                .returns(interfaceClass)
+                                .addCode(
+                                    CodeBlock
+                                        .builder()
+                                        .add("return %T(\n", impl.toClassName())
+                                        .apply {
+                                            arguments.forEach { (key) ->
+                                                add("%N = %N,\n", key, key)
+                                            }
+                                        }
+                                        .add(")")
+                                        .build()
+                                )
+                                .build()
+                        )
+                    },
                 )
             }
         }

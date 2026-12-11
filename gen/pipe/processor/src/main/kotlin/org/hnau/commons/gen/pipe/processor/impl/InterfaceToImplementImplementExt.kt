@@ -34,6 +34,7 @@ internal fun Iterable<InterfaceToImplement>.implement(
                     ?: return@mapNotNull null
                 implementedInterface.generateFile(
                     codeGenerator = codeGenerator,
+                    logger = logger,
                 )
                 implemented[interfaceToImplement.declaration] = implementedInterface
                 interfaceToImplement
@@ -122,7 +123,7 @@ private fun InterfaceToImplement.FactoryMethod.implement(
         arguments = parameters,
         dependentConstructorArguments = dependentImplementation
             .arguments
-            .map { dependentConstructorArgument ->
+            ?.map { dependentConstructorArgument ->
                 val key = dependentConstructorArgument.name
                 val factoryMethodParameter =
                     factoryMethodsParameters.firstOrNull { parameterInfo ->
@@ -162,7 +163,7 @@ private fun InterfaceToImplement.FactoryMethod.implement(
                     )
                 }
                 key to key
-            }
+            },
     )
     if (factoryMethodsParameters.isNotEmpty()) {
         val unusedParameters = factoryMethodsParameters.joinToString(

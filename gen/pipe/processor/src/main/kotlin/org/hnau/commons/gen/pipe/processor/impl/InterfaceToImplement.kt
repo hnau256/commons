@@ -13,6 +13,8 @@ internal data class InterfaceToImplement(
     val factoryMethods: List<FactoryMethod>,
     val hasCompanionObject: Boolean,
     val visibility: Visibility,
+    val fromArguments: Boolean,
+    val fromInputs: Boolean,
 ) {
 
     data class FactoryMethod(

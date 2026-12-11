@@ -8,6 +8,7 @@ import com.google.devtools.ksp.symbol.KSDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSPropertyDeclaration
 import com.google.devtools.ksp.symbol.KSValueParameter
+import org.hnau.commons.gen.common.arguments
 import org.hnau.commons.gen.common.fold
 import org.hnau.commons.gen.common.generatedVisibility
 import org.hnau.commons.gen.common.hasCompanionObject
@@ -30,6 +31,14 @@ internal fun InterfaceToImplement.Companion.create(
             return null
         }
 
+    if (interfaceToImplement.typeParameters.isNotEmpty()) {
+        logger.error(
+            "@${annotationInfo.simpleName} does not support interfaces with type parameters",
+            interfaceToImplement,
+        )
+        return null
+    }
+
     val visibility = interfaceToImplement
         .generatedVisibility()
         .fold(
@@ -44,6 +53,42 @@ internal fun InterfaceToImplement.Companion.create(
             },
             ifRight = { it },
         )
+
+    val pipeAnnotation = interfaceToImplement
+        .annotations
+        .firstOrNull { it.shortName.asString() == annotationInfo.simpleName }
+        ?: run {
+            logger.error(
+                "Unable find @${annotationInfo.simpleName} annotation",
+                interfaceToImplement,
+            )
+            return null
+        }
+
+    val arguments = pipeAnnotation.arguments(logger)
+
+    val fromArguments = arguments
+        .get<Boolean>(
+            name = "fromArguments",
+            onNoArgument = { false },
+        )
+        ?: return null
+
+    val fromInputs = arguments
+        .get<Boolean>(
+            name = "fromInputs",
+            onNoArgument = { false },
+        )
+        ?: return null
+
+    if (fromArguments && !interfaceToImplement.hasCompanionObject) {
+        logger.error(
+            "@${annotationInfo.simpleName}(fromArguments = true) requires companion object " +
+                "to generate impl extension",
+            interfaceToImplement,
+        )
+        return null
+    }
 
     return InterfaceToImplement(
         file = annotated.containingFile!!,
@@ -69,6 +114,8 @@ internal fun InterfaceToImplement.Companion.create(
             .toList(),
         hasCompanionObject = interfaceToImplement.hasCompanionObject,
         visibility = visibility,
+        fromArguments = fromArguments,
+        fromInputs = fromInputs,
     )
 }
 

@@ -763,7 +763,10 @@ class TransactionModel(
     private val skeleton: Skeleton,
 ) {
 
-    @Pipe
+    @Pipe(
+        fromArguments = true,
+        fromInputs = true,
+    )
     interface Dependencies {
         val budgetRepository: BudgetRepository
 
@@ -775,7 +778,10 @@ class TransactionModel(
 }
 ```
 
-`companion object` нужен, чтобы генератор создал `Dependencies.impl(...)`.
+- `fromArguments = true` — генерирует `Dependencies.impl(...)` с позиционными аргументами. Для этого нужен `companion object`. Если внешних аргументов нет, генерируется `val Dependencies.Companion.impl`.
+- `fromInputs = true` — генерирует публичный `...Inputs` и `...Inputs.to<ИмяИнтерфейса>()` с видимостью исходного интерфейса. Например, `RootModelDependenciesInputs.toRootModelDependencies()`.
+- Без аргументов `...Impl` и `...Inputs` — обычные классы; с аргументами — `data class`.
+- Флаги независимы и могут использоваться вместе.
 
 ```kotlin
 val model = TransactionModel(
@@ -796,6 +802,7 @@ val model = TransactionModel(
 - `Dependencies.impl(...)` вызывается только в composition root.
 - Ручная реализация `Dependencies` и ручная сборка графа запрещены.
 - Генератор разворачивает дерево зависимостей: в `impl` передаются значения текущего уровня и всех вложенных `fun`-зависимостей.
+- `fromInputs = true` требует, чтобы все внешние типы зависимостей были `public`.
 
 ## `@SealUp`
 

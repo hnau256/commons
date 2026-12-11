@@ -20,7 +20,7 @@ class RootModel internal constructor(
     skeleton: Skeleton,
 ) {
 
-    @Pipe
+    @Pipe(fromArguments = true, fromInputs = true)
     internal interface Dependencies {
 
         val preferencesFactory: Preferences.Factory
