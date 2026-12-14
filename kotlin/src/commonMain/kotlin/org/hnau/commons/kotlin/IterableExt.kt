@@ -1,5 +1,6 @@
 package org.hnau.commons.kotlin
 
+import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.None
 import arrow.core.Option
@@ -58,3 +59,12 @@ inline fun <I, K, O> Iterable<I>.groupByToNonEmpty(
             .map(KeyValue<*, O>::value)
             .toNonEmptyListOrThrow()
     }
+
+fun <L, R> Iterable<Either<L, R>>.partition(): Pair<List<L>, List<R>> = fold(
+    initial = Pair(emptyList(), emptyList()),
+) { (val left = first, val right = second), item ->
+    item.fold(
+        ifLeft = { leftItem -> (left + leftItem) to right },
+        ifRight = { rightItem -> left to (right + rightItem) },
+    )
+}
