@@ -4,8 +4,8 @@ import com.google.devtools.ksp.processing.CodeGenerator
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.symbol.KSClassDeclaration
+import com.google.devtools.ksp.symbol.Nullability
 import org.hnau.commons.gen.pipe.processor.data.Argument
-import org.hnau.commons.gen.pipe.processor.ext.commonType
 import org.hnau.commons.gen.common.log
 import org.hnau.commons.gen.common.qualifiedNameOrThrow
 
@@ -91,6 +91,10 @@ private fun InterfaceToImplement.tryImplement(
 
     val overrideConstructorProperties = properties
     val privateConstructorProperties = mutableListOf<Argument>()
+    val factoryMethodsParameterNames = factoryMethods
+        .flatMap { it.parameters }
+        .map(Argument::name)
+        .toSet()
 
     val factoryMethods = dependents.map { (factoryMethod, dependentImplementation) ->
         factoryMethod.implement(
@@ -98,6 +102,7 @@ private fun InterfaceToImplement.tryImplement(
             dependentImplementation = dependentImplementation,
             overrideConstructorProperties = overrideConstructorProperties,
             privateConstructorProperties = privateConstructorProperties,
+            reservedArgumentNames = factoryMethodsParameterNames,
         )
     }
 
@@ -114,6 +119,7 @@ private fun InterfaceToImplement.FactoryMethod.implement(
     dependentImplementation: Dependent,
     overrideConstructorProperties: List<Argument>,
     privateConstructorProperties: MutableList<Argument>,
+    reservedArgumentNames: Set<String>,
 ): ImplementedInterface.FactoryMethod {
     val factoryMethodsParameters = parameters.toMutableList()
     val result = ImplementedInterface.FactoryMethod(
@@ -125,44 +131,32 @@ private fun InterfaceToImplement.FactoryMethod.implement(
             .arguments
             ?.map { dependentConstructorArgument ->
                 val key = dependentConstructorArgument.name
-                val factoryMethodParameter =
-                    factoryMethodsParameters.firstOrNull { parameterInfo ->
-                        commonType(parameterInfo.type, dependentConstructorArgument.type) == parameterInfo.type
-                    }
+                val factoryMethodParameter = factoryMethodsParameters
+                    .firstOrNull { it.canProvide(dependentConstructorArgument) }
                 if (factoryMethodParameter != null) {
                     factoryMethodsParameters.remove(factoryMethodParameter)
                     return@map key to factoryMethodParameter.name
                 }
-                val overrideConstructorProperty =
-                    overrideConstructorProperties.firstOrNull { parameterInfo ->
-                        commonType(parameterInfo.type, dependentConstructorArgument.type) == parameterInfo.type
-                    }
-                if (overrideConstructorProperty != null) {
-                    return@map key to overrideConstructorProperty.name
+                val availableConstructorProperty =
+                    (overrideConstructorProperties + privateConstructorProperties)
+                        .firstOrNull { it.canProvide(dependentConstructorArgument) }
+                if (availableConstructorProperty != null) {
+                    return@map key to availableConstructorProperty.name
                 }
-                val existencePrivateConstructorProperty =
-                    privateConstructorProperties.firstOrNull { parameterInfo ->
-                        commonType(parameterInfo.type, dependentConstructorArgument.type) == parameterInfo.type
-                    }
-                if (existencePrivateConstructorProperty != null) {
-                    return@map key to existencePrivateConstructorProperty.name
-                }
-                val existingByName = privateConstructorProperties
-                    .firstOrNull { it.name == key }
-                if (existingByName != null) {
-                    val reconciled = commonType(existingByName.type, dependentConstructorArgument.type)
-                        ?: error("Conflicting types for constructor parameter '$key': ${existingByName.type.declaration.qualifiedName?.asString()} vs ${dependentConstructorArgument.type.declaration.qualifiedName?.asString()}")
-                    val index = privateConstructorProperties.indexOf(existingByName)
-                    privateConstructorProperties[index] = existingByName.copy(type = reconciled)
-                } else {
-                    privateConstructorProperties.add(
-                        Argument(
-                            name = key,
-                            type = dependentConstructorArgument.type,
-                        )
+                val usedNames = reservedArgumentNames +
+                    overrideConstructorProperties.map(Argument::name) +
+                    privateConstructorProperties.map(Argument::name)
+                val argumentName = dependentImplementation.createArgumentName(
+                    preferredName = key,
+                    usedNames = usedNames,
+                )
+                privateConstructorProperties.add(
+                    Argument(
+                        name = argumentName,
+                        type = dependentConstructorArgument.type,
                     )
-                }
-                key to key
+                )
+                key to argumentName
             },
     )
     if (factoryMethodsParameters.isNotEmpty()) {
@@ -175,4 +169,37 @@ private fun InterfaceToImplement.FactoryMethod.implement(
         error("Factory method `$name` of interface `${interfaceClassInfo.log}` has unused parameters: $unusedParameters")
     }
     return result
+}
+
+private fun Argument.canProvide(
+    required: Argument,
+): Boolean = when {
+    type == required.type -> true
+    required.type.nullability == Nullability.NULLABLE -> type == required.type.makeNotNullable()
+    else -> false
+}
+
+private val Dependent.implNamePrefix: String
+    get() = impl
+        .getShortName()
+        .removeSuffix("Impl")
+        .removeSuffix("Dependencies")
+        .replaceFirstChar(Char::lowercaseChar)
+
+private fun Dependent.createArgumentName(
+    preferredName: String,
+    usedNames: Set<String>,
+): String {
+    val baseName = if (preferredName in usedNames) {
+        implNamePrefix + preferredName.replaceFirstChar(Char::uppercaseChar)
+    } else {
+        preferredName
+    }
+    var candidateName = baseName
+    var index = 2
+    while (candidateName in usedNames) {
+        candidateName = baseName + index
+        index++
+    }
+    return candidateName
 }

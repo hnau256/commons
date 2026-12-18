@@ -54,12 +54,12 @@ fun SealedInfo.Variant.Companion.create(
                 type = type,
                 pointer = when (val classKind = classDeclaration.classKind) {
                     ClassKind.OBJECT -> SealedInfo.Variant.Wrapped.Pointer.Object
-                    ClassKind.CLASS -> SealedInfo.Variant.Wrapped.Pointer.Class(
+                    ClassKind.CLASS, ClassKind.INTERFACE -> SealedInfo.Variant.Wrapped.Pointer.Class(
                         property = arguments
                             .getNotEmptyString("wrappedValuePropertyName") { wrappedValuePropertyName }
                             .ifNull { return CreateResult.Error },
                         constructors = classDeclaration
-                            .takeIf { collectConstructors }
+                            .takeIf { collectConstructors && classKind == ClassKind.CLASS }
                             ?.takeUnless(KSClassDeclaration::isAbstract)
                             ?.getConstructors()
                             ?.filter(KSFunctionDeclaration::isPublic)
