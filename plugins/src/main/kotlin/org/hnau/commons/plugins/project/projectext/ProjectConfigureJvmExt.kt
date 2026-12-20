@@ -24,6 +24,7 @@ internal fun Project.configureJvm(
     when (isAndroidApp) {
         false -> {
             applyPlugin(Versions.Plugins.kotlinJvm.withoutAlias.withoutVersion)
+            configureTestEngine()
 
             project
                 .extensions

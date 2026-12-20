@@ -19,6 +19,7 @@ internal fun Project.configureKmp(
     level: ModuleType.Kmp.Level,
 ): ProjectType.Kmp {
     applyPlugin(Versions.Plugins.kotlinMultiplatform.withoutAlias.withoutVersion)
+    configureTestEngine()
 
     val projectType = ProjectType.Kmp(
         kmpExtension = extensions.getByType(KotlinMultiplatformExtension::class.java),
