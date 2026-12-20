@@ -8,7 +8,7 @@ annotation class SealUp(
     val ordinal: Boolean = true,
     val name: Boolean = false,
     val sealedInterfaceName: String = "",
-    val wrappedValuePropertyName: String = "value",
+    val wrappedValuePropertyName: String = "",
     val fold: Boolean = true,
     val factoryMethods: Boolean = true,
 )
