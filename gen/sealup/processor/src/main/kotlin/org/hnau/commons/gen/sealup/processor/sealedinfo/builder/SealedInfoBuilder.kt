@@ -13,7 +13,6 @@ import com.google.devtools.ksp.validate
 import org.hnau.commons.gen.common.arguments
 import org.hnau.commons.gen.common.fold
 import org.hnau.commons.gen.common.generatedVisibility
-import org.hnau.commons.gen.common.nameWithoutPackage
 import org.hnau.commons.gen.sealup.processor.annotationInfo
 import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
@@ -75,7 +74,7 @@ fun SealedInfo.Companion.create(
     val wrappedValuePropertyName = arguments
         .getNotEmptyString(
             name = "wrappedValuePropertyName",
-            onNoValue = { "value" },
+            onNoValue = { classDeclaration.simpleName.asString().decapitalize() },
         )
         ?: return CreateResult.Error
 
@@ -151,13 +150,7 @@ fun SealedInfo.Companion.create(
     val sealedInterfaceName = arguments
         .getNotEmptyString(
             name = "sealedInterfaceName",
-            onNoValue = {
-                classDeclaration
-                    .nameWithoutPackage(logger)
-                    .ifNull { return CreateResult.Error }
-                    .replace(".", "")
-                    .plus("Sealed")
-            }
+            onNoValue = { deriveSealedInterfaceName(classDeclaration) },
         )
         .ifNull { return CreateResult.Error }
 
