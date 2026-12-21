@@ -10,7 +10,7 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import org.hnau.commons.gen.common.arguments
-import org.hnau.commons.gen.common.resolve
+import org.hnau.commons.gen.common.resolveOrNull
 import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
 import org.hnau.commons.kotlin.castOrNull
@@ -69,8 +69,8 @@ fun SealedInfo.Variant.Companion.create(
                                     .map { ksParameter ->
                                         val paramType = ksParameter
                                             .type
-                                            .resolve(logger)
-                                            .ifNull { return CreateResult.Error }
+                                            .resolveOrNull()
+                                            ?: return CreateResult.Deferred
 
                                         if (paramType.containsErrorType()) {
                                             return CreateResult.Deferred

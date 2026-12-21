@@ -139,12 +139,11 @@ fun SealedInfo.Companion.create(
         }
         .toList()
         .map { declaration: Either<KSPropertyDeclaration, KSFunctionDeclaration> ->
-            SealedInfo.Override
-                .create(
-                    logger = logger,
-                    declaration = declaration,
-                )
-                .ifNull { return CreateResult.Error }
+            when (val result = SealedInfo.Override.create(logger, declaration)) {
+                is CreateResult.Success -> result.value
+                is CreateResult.Deferred -> return CreateResult.Deferred
+                is CreateResult.Error -> return CreateResult.Error
+            }
         }
 
     val sealedInterfaceName = arguments
