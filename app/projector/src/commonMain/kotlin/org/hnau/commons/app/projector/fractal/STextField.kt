@@ -44,11 +44,9 @@ import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.size.SizeType
 import org.hnau.commons.app.projector.fractal.size.units
-import org.hnau.commons.app.projector.fractal.utils.Importance
 import org.hnau.commons.app.projector.fractal.utils.activate
 import org.hnau.commons.app.projector.fractal.utils.rememberFShape
-import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.ifTrue
+import org.hnau.commons.kotlin.foldBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -65,7 +63,6 @@ fun STextField(
     interactionSource: MutableInteractionSource? = null,
     outputTransformation: OutputTransformation? = null,
     scrollState: ScrollState = rememberScrollState(),
-    importanceToActivate: Importance? = Importance.default,
 ) {
     LocalContentPaddingBox {
         var isFocused: Boolean
@@ -97,12 +94,10 @@ fun STextField(
         val coroutineScope = rememberCoroutineScope()
 
         val overlayFContext = fContext.copy(
-            mood = isFocused
-                .ifTrue { importanceToActivate }
-                .foldNullable(
-                    ifNull = { fContext.mood },
-                    ifNotNull = fContext.mood::activate,
-                ),
+            mood = isFocused.foldBoolean(
+                ifTrue = { fContext.mood.activate() },
+                ifFalse = { fContext.mood },
+            ),
         ).containerOverlay()
         val contentFContext = overlayFContext.contentOverlay()
 

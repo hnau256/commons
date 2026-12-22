@@ -7,7 +7,9 @@ sealed interface Mood {
 
     val saturation: Saturation
 
-    data object Neutral : Mood {
+    data class Neutral(
+        val activatableImportance: Importance?,
+    ) : Mood {
 
         override val saturation: Saturation
             get() = Saturation.Neutral
@@ -37,6 +39,8 @@ sealed interface Mood {
     companion object {
 
         val default: Mood
-            get() = Neutral
+            get() = Neutral(
+                activatableImportance = Importance.default,
+            )
     }
 }

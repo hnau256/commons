@@ -11,7 +11,6 @@ import org.hnau.commons.app.projector.fractal.SItem
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.context.FContext
-import org.hnau.commons.app.projector.fractal.utils.Importance
 import org.hnau.commons.app.projector.fractal.utils.Mood
 import org.hnau.commons.app.projector.fractal.utils.activate
 import org.hnau.commons.app.projector.fractal.utils.container
@@ -23,13 +22,11 @@ import org.hnau.commons.kotlin.coroutines.noAction
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
 import org.hnau.commons.kotlin.ifNull
-import org.hnau.commons.kotlin.ifTrue
 
 class InputProjector(
     private val title: String,
     contentProjector: InputContentProjector,
     private val startAccessory: (@Composable () -> Unit)? = null,
-    importanceToActivate: Importance? = Importance.default,
     titleMaxLines: Int = 1,
     private val decoration: StateFlow<Decoration?>,
     private val errorMessage: StateFlow<String?>,
@@ -78,12 +75,10 @@ class InputProjector(
                 FContext(
                     update = {
                         copy(
-                            mood = isFocused
-                                .ifTrue { importanceToActivate }
-                                .foldNullable(
-                                    ifNull = { mood },
-                                    ifNotNull = mood::activate,
-                                ),
+                            mood = isFocused.foldBoolean(
+                                ifTrue = { mood.activate() },
+                                ifFalse = { mood },
+                            ),
                         )
                     }
                 ) {
@@ -120,7 +115,6 @@ class InputProjector(
                                 ifTrue = { Contrast.content },
                                 ifFalse = { Contrast.container },
                             ),
-                        importanceToActivate = null,
                     ) {
                         SItem(
                             startAccessory = startAccessory,

@@ -8,7 +8,6 @@ import org.hnau.commons.app.projector.fractal.size.units
 import org.hnau.commons.app.projector.fractal.table.STable
 import org.hnau.commons.app.projector.fractal.table.STableScope
 import org.hnau.commons.app.projector.fractal.table.Subtable
-import org.hnau.commons.app.projector.fractal.utils.Importance
 import org.hnau.commons.app.projector.uikit.line.LineScope
 import org.hnau.commons.app.projector.uikit.line.weight
 import org.hnau.commons.app.projector.utils.Orientation
@@ -89,7 +88,6 @@ data class STableActionsScope(
         actionOrElseOrDisabled: ActionOrElse<Unit, E>?,
         titleOrIcon: TitleOrIcon,
         modifier: Modifier = Modifier,
-        importanceToActivate: Importance? = null,
     ) {
         tableScope.SCell(
             modifier = modifier,
@@ -97,7 +95,6 @@ data class STableActionsScope(
             SButton(
                 actionOrElseOrDisabled = actionOrElseOrDisabled,
                 titleOrIcon = titleOrIcon,
-                importanceToActivate = importanceToActivate,
             )
         }
     }

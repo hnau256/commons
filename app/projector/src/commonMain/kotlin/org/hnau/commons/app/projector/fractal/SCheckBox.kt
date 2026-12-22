@@ -26,32 +26,26 @@ import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.size.scale
 import org.hnau.commons.app.projector.fractal.size.units
-import org.hnau.commons.app.projector.fractal.utils.Importance
 import org.hnau.commons.app.projector.fractal.utils.ShapeCorners
 import org.hnau.commons.app.projector.fractal.utils.activate
 import org.hnau.commons.app.projector.fractal.utils.rememberFShape
 import org.hnau.commons.app.projector.utils.clickableOption
 import org.hnau.commons.kotlin.foldBoolean
-import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.ifTrue
 import androidx.compose.runtime.remember as rememberInComposer
 
 @Composable
 fun SCheckBox(
     isChecked: Boolean,
     modifier: Modifier = Modifier,
-    importanceToActivate: Importance? = Importance.default,
     onClick: (() -> Unit)? = null,
 ) {
     LocalContentPaddingBox {
         val inactiveState = StateInfo.remember(
             checked = false,
-            importanceToActivate = importanceToActivate,
         )
 
         val activeState = StateInfo.remember(
             checked = true,
-            importanceToActivate = importanceToActivate,
         )
 
         val activePercentage: Float by animateFloatAsState(
@@ -132,19 +126,16 @@ private data class StateInfo(
         @Composable
         fun remember(
             checked: Boolean,
-            importanceToActivate: Importance?,
         ): StateInfo {
 
             val fContext = LocalFContext.current
 
             val containerFContext = fContext
                 .copy(
-                    mood = checked
-                        .ifTrue { importanceToActivate }
-                        .foldNullable(
-                            ifNull = { fContext.mood },
-                            ifNotNull = fContext.mood::activate,
-                        )
+                    mood = checked.foldBoolean(
+                        ifTrue = { fContext.mood.activate() },
+                        ifFalse = { fContext.mood },
+                    )
                 )
                 .containerOverlay()
 

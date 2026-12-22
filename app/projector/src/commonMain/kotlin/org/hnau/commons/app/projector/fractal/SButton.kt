@@ -3,12 +3,14 @@ package org.hnau.commons.app.projector.fractal
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import org.hnau.commons.app.projector.fractal.utils.Importance
+import org.hnau.commons.app.projector.fractal.context.FContext
+import org.hnau.commons.app.projector.fractal.utils.activate
 import org.hnau.commons.app.projector.fractal.utils.rememberFShape
 import org.hnau.commons.app.projector.fractal.utils.withActionOrElse
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.TitleOrIcon
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
+import org.hnau.commons.kotlin.foldNullable
 
 @Composable
 fun SButton(
@@ -16,19 +18,28 @@ fun SButton(
     titleOrIcon: TitleOrIcon,
     modifier: Modifier = Modifier,
     shape: Shape = rememberFShape(),
-    importanceToActivate: Importance? = Importance.default,
 ) {
-    SPanel(
-        actionOrElseOrDisabled = actionOrElseOrDisabled,
-        modifier = modifier,
-        shape = shape,
-        importanceToActivate = importanceToActivate,
-        contentOrientation = Orientation.Horizontal,
+    FContext(
+        update = {
+            copy(
+                mood = actionOrElseOrDisabled.foldNullable(
+                    ifNull = { mood },
+                    ifNotNull = { mood.activate() },
+                ),
+            )
+        }
     ) {
-        STitleOrIcon(
-            titleOrIcon = titleOrIcon.withActionOrElse(
-                actionOrElseOrDisabled = actionOrElseOrDisabled,
-            ),
-        )
+        SPanel(
+            actionOrElseOrDisabled = actionOrElseOrDisabled,
+            modifier = modifier,
+            shape = shape,
+            contentOrientation = Orientation.Horizontal,
+        ) {
+            STitleOrIcon(
+                titleOrIcon = titleOrIcon.withActionOrElse(
+                    actionOrElseOrDisabled = actionOrElseOrDisabled,
+                ),
+            )
+        }
     }
 }

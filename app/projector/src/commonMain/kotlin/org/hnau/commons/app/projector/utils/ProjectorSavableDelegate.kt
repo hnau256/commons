@@ -44,17 +44,25 @@ class ProjectorSavableDelegate<T>(
                                     title = save,
                                     icon = Drawable.Vector(Icons.Default.Save),
                                 ),
-                                importanceToActivate = Importance.Primary,
                             )
                         }
-                        Action(
-                            importanceToActivate = Importance.Tertiary,
-                            actionOrElseOrDisabled = ActionOrElse.instant(cancel),
-                            titleOrIcon = TitleOrIcon.Both(
-                                title = edit,
-                                icon = Drawable.Vector(Icons.Default.Edit),
-                            ),
-                        )
+                        FContext(
+                            update = {
+                                copy(
+                                    mood = Mood.Neutral(
+                                        activatableImportance = Importance.Tertiary,
+                                    ),
+                                )
+                            }
+                        ) {
+                            Action(
+                                actionOrElseOrDisabled = ActionOrElse.instant(cancel),
+                                titleOrIcon = TitleOrIcon.Both(
+                                    title = edit,
+                                    icon = Drawable.Vector(Icons.Default.Edit),
+                                ),
+                            )
+                        }
                         FContext(
                             update = {
                                 copy(

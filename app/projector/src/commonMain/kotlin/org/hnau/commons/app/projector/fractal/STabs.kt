@@ -12,7 +12,6 @@ import org.hnau.commons.app.projector.fractal.anchor.rememberForIndex
 import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPadding
 import org.hnau.commons.app.projector.fractal.size.units
-import org.hnau.commons.app.projector.fractal.utils.Importance
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.app.projector.utils.rememberLet
 
@@ -22,13 +21,11 @@ fun <T> STabs(
     getSelection: () -> T,
     onSelectionChanged: ((T) -> Unit)?,
     modifier: Modifier = Modifier,
-    importanceToActivate: Importance? = Importance.default,
     itemPaddingValues: PaddingValues = LocalDistance.current.units.paddingValues.horizontal.small,
     item: @Composable (item: T) -> Unit,
 ) {
     SAnchors(
         modifier = modifier,
-        importanceToActivate = importanceToActivate,
         orientation = Orientation.Horizontal,
         weights = items.size.rememberLet { itemsCount ->
             (0 until itemsCount - 1).map { 1f }.toNonEmptyListOrThrow()

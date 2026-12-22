@@ -43,7 +43,6 @@ import org.hnau.commons.app.projector.fractal.distance.plus
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPadding
 import org.hnau.commons.app.projector.fractal.size.units
 import org.hnau.commons.app.projector.fractal.utils.CornersShapeMinRadiusFactor
-import org.hnau.commons.app.projector.fractal.utils.Importance
 import org.hnau.commons.app.projector.fractal.utils.activate
 import org.hnau.commons.app.projector.fractal.utils.rememberFShape
 import org.hnau.commons.app.projector.uikit.line.LineScope
@@ -68,7 +67,6 @@ fun SAnchors(
     isEnabled: Boolean = true,
     snap: Boolean = true,
     drawProgress: Boolean = false,
-    importanceToActivate: Importance? = Importance.default,
     item: (@Composable (Int) -> Unit)?,
 ) {
     val units = LocalDistance.current.units
@@ -79,12 +77,10 @@ fun SAnchors(
         .run {
             val active = isEnabled || drawProgress
             copy(
-                mood = importanceToActivate
-                    .takeIf { active }
-                    .foldNullable(
-                        ifNull = { mood },
-                        ifNotNull = mood::activate,
-                    )
+                mood = active.foldBoolean(
+                    ifTrue = { mood.activate() },
+                    ifFalse = { mood },
+                )
             )
         }
         .containerOverlay()
