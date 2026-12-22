@@ -43,11 +43,15 @@ internal data class ForeignDependentImplementation(
                 ?: return null
 
             val constructor = implementation.primaryConstructor
+            val arguments = constructor
+                ?.let { constructor ->
+                    constructor.argumants
+                        ?: return null
+                }
+                ?.toNonEmptyListOrNull()
             return ForeignDependentImplementation(
                 impl = implementationName,
-                arguments = constructor
-                    ?.argumants
-                    ?.toNonEmptyListOrNull(),
+                arguments = arguments,
             )
         }
     }

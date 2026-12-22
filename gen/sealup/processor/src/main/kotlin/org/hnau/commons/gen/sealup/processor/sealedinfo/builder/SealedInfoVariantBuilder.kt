@@ -10,6 +10,7 @@ import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSFunctionDeclaration
 import com.google.devtools.ksp.symbol.KSType
 import org.hnau.commons.gen.common.arguments
+import org.hnau.commons.gen.common.containsErrorType
 import org.hnau.commons.gen.common.resolveOrNull
 import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.sealup.processor.sealedinfo.SealedInfo
@@ -128,16 +129,6 @@ fun SealedInfo.Variant.Companion.create(
                 .ifNull { return CreateResult.Error },
         ),
     )
-}
-
-/**
- * Recursively checks if a [KSType] contains any unresolved (error) types.
- */
-private fun KSType.containsErrorType(): Boolean {
-    if (isError) return true
-    return arguments.any { arg ->
-        arg.type?.resolve()?.containsErrorType() == true
-    }
 }
 
 private val noWrappedMarkerClasses: Set<String> = listOf(

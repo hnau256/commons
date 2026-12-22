@@ -5,10 +5,10 @@ import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.processing.Resolver
 import com.google.devtools.ksp.processing.SymbolProcessor
 import com.google.devtools.ksp.symbol.KSAnnotated
+import org.hnau.commons.gen.common.CreateResult
 import org.hnau.commons.gen.fold.processor.info.FoldInfo
 import org.hnau.commons.gen.fold.processor.info.builder.create
 import org.hnau.commons.gen.fold.processor.info.generator.generateCode
-import org.hnau.commons.gen.common.processDeferrableSymbols
 
 class SymbolProcessor(
     private val codeGenerator: CodeGenerator,
@@ -17,19 +17,17 @@ class SymbolProcessor(
 
     override fun process(
         resolver: Resolver,
-    ): List<KSAnnotated> = processDeferrableSymbols(
-        resolver = resolver,
-        annotationName = annotationInfo.nameWithPackage,
-        create = { annotated ->
-            FoldInfo.create(
-                logger = logger,
-                annotated = annotated,
-            )
-        },
-        generate = { foldInfo ->
-            foldInfo.generateCode(
-                codeGenerator = codeGenerator,
-            )
-        },
-    ).deferred
+    ): List<KSAnnotated> = resolver
+        .getSymbolsWithAnnotation(annotationInfo.nameWithPackage)
+        .fold(initial = emptyList()) { deferred, annotated ->
+            when (val result = FoldInfo.create(logger, annotated)) {
+                is CreateResult.Success -> {
+                    result.value.generateCode(codeGenerator)
+                    deferred
+                }
+
+                is CreateResult.Deferred -> deferred + annotated
+                is CreateResult.Error -> deferred
+            }
+        }
 }

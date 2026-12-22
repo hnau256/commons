@@ -3,6 +3,7 @@ package org.hnau.commons.gen.fold.processor.info.builder
 import arrow.core.toNonEmptyListOrNull
 import com.google.devtools.ksp.processing.KSPLogger
 import com.google.devtools.ksp.symbol.ClassKind
+import com.google.devtools.ksp.validate
 import com.google.devtools.ksp.symbol.KSAnnotated
 import com.google.devtools.ksp.symbol.KSClassDeclaration
 import com.google.devtools.ksp.symbol.KSTypeReference
@@ -14,9 +15,12 @@ import com.squareup.kotlinpoet.ksp.toAnnotationSpec
 import com.squareup.kotlinpoet.ksp.toClassName
 import com.squareup.kotlinpoet.ksp.toTypeParameterResolver
 import com.squareup.kotlinpoet.ksp.toTypeVariableName
+import org.hnau.commons.gen.common.CreateResult
+import org.hnau.commons.gen.common.containsErrorType
 import org.hnau.commons.gen.common.effectiveVisibilityModifiers
 import org.hnau.commons.gen.common.fold
 import org.hnau.commons.gen.common.hasCompanionObject
+import org.hnau.commons.gen.common.resolveOrNull
 import org.hnau.commons.gen.common.generatedVisibility
 import org.hnau.commons.gen.fold.processor.annotationInfo
 import org.hnau.commons.gen.fold.processor.info.FoldInfo
@@ -36,11 +40,15 @@ private val nonPublicModifiersForInternal: Set<Modifier> = nonPublicModifiers - 
 fun FoldInfo.Companion.create(
     logger: KSPLogger,
     annotated: KSAnnotated,
-): FoldInfo? {
+): CreateResult<FoldInfo> {
+
+    if (!annotated.validate()) {
+        return CreateResult.Deferred
+    }
 
     val classDeclaration = (annotated as? KSClassDeclaration).ifNull {
         logger.error("Is not class", annotated)
-        return null
+        return CreateResult.Error
     }
 
     val isEnum = classDeclaration.classKind == ClassKind.ENUM_CLASS
@@ -49,7 +57,7 @@ fun FoldInfo.Companion.create(
 
     if (!isEnum && !isSealed) {
         logger.error("Must be enum class, sealed class, or sealed interface", classDeclaration)
-        return null
+        return CreateResult.Error
     }
 
     val visibility = classDeclaration
@@ -62,7 +70,7 @@ fun FoldInfo.Companion.create(
                         "generated file cannot access them",
                     classDeclaration,
                 )
-                return null
+                return CreateResult.Error
             },
             ifRight = { it },
         )
@@ -77,7 +85,7 @@ fun FoldInfo.Companion.create(
         .firstOrNull { it.shortName.asString() == annotationInfo.simpleName }
         .ifNull {
             logger.error("Unable find @${annotationInfo.simpleName} annotation", classDeclaration)
-            return null
+            return CreateResult.Error
         }
 
     val hasCompanionObject = classDeclaration.hasCompanionObject
@@ -89,14 +97,14 @@ fun FoldInfo.Companion.create(
             name = "nonEmptyEntries",
             onNoArgument = { false },
         )
-        ?: return null
+        ?: return CreateResult.Error
 
     if (nonEmptyEntries && !isEnum) {
         logger.error(
             "@${annotationInfo.simpleName}(nonEmptyEntries = true) can be used only with enum classes",
             classDeclaration,
         )
-        return null
+        return CreateResult.Error
     }
 
     if (nonEmptyEntries && !hasCompanionObject) {
@@ -104,7 +112,7 @@ fun FoldInfo.Companion.create(
             "@${annotationInfo.simpleName}(nonEmptyEntries = true) requires enum class to have a companion object",
             classDeclaration,
         )
-        return null
+        return CreateResult.Error
     }
 
     val ordinal = foldArguments
@@ -112,14 +120,14 @@ fun FoldInfo.Companion.create(
             name = "ordinal",
             onNoArgument = { false },
         )
-        ?: return null
+        ?: return CreateResult.Error
 
     val name = foldArguments
         .get<Boolean>(
             name = "name",
             onNoArgument = { false },
         )
-        ?: return null
+        ?: return CreateResult.Error
 
     if (isEnum && (ordinal || name)) {
         val parameters = listOfNotNull(
@@ -132,7 +140,7 @@ fun FoldInfo.Companion.create(
                 "enum entries already provide ordinal and name",
             classDeclaration,
         )
-        return null
+        return CreateResult.Error
     }
 
     val typeParamResolver: TypeParameterResolver =
@@ -171,6 +179,10 @@ fun FoldInfo.Companion.create(
         ifFalse = {
             val subclasses = classDeclaration.getSealedSubclasses().toList()
 
+            if (subclasses.any(KSClassDeclaration::hasUnresolvedTypes)) {
+                return CreateResult.Deferred
+            }
+
             val invalidSubclass = subclasses.firstOrNull { subclass ->
                 val subclassVisibility = subclass.effectiveVisibilityModifiers
                 (Modifier.PRIVATE in subclassVisibility) ||
@@ -191,7 +203,7 @@ fun FoldInfo.Companion.create(
                         ),
                     invalidSubclass,
                 )
-                return null
+                return CreateResult.Error
             }
 
             subclasses
@@ -259,18 +271,30 @@ fun FoldInfo.Companion.create(
         .toNonEmptyListOrNull()
         .ifNull {
             logger.error("No variants found", classDeclaration)
-            null
+            return CreateResult.Error
         }
-        ?.let { variants ->
-            FoldInfo(
-                classDeclaration = classDeclaration,
-                typeVariables = typeVariables,
-                variants = variants,
-                nonEmptyEntries = nonEmptyEntries,
-                ordinal = ordinal,
-                name = name,
-                visibility = visibility,
+        .let { variants ->
+            CreateResult.Success(
+                FoldInfo(
+                    classDeclaration = classDeclaration,
+                    typeVariables = typeVariables,
+                    variants = variants,
+                    nonEmptyEntries = nonEmptyEntries,
+                    ordinal = ordinal,
+                    name = name,
+                    visibility = visibility,
+                )
             )
         }
 }
+
+private fun KSClassDeclaration.hasUnresolvedTypes(): Boolean =
+    !validate() || primaryConstructor
+        ?.parameters
+        ?.any { parameter ->
+            parameter
+                .type
+                .resolveOrNull()
+                ?.containsErrorType() != false
+        } == true
 
