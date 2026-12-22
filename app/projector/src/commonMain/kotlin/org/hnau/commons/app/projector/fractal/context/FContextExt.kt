@@ -11,8 +11,10 @@ import org.hnau.commons.app.model.theme.fold
 import org.hnau.commons.app.model.theme.palette.PaletteType
 import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.utils.OverlayType
+import org.hnau.commons.app.projector.fractal.utils.ToneDirection
 import org.hnau.commons.app.projector.fractal.utils.contrast
 import org.hnau.commons.app.projector.fractal.utils.fold
+import org.hnau.commons.app.projector.fractal.utils.opposite
 import org.hnau.commons.kotlin.foldBoolean
 import kotlin.math.absoluteValue
 import org.hnau.commons.app.model.color.dynamic.contrast.Contrast as ContrastUtils
@@ -27,9 +29,10 @@ val FContext.color: Color
 @Composable
 fun FContext.overlay(
     overlayType: OverlayType,
-): FContext = copy(
-    tone = calcTone(
+): FContext = findContrastedTone(
+    contrast = mood.contrast(
         overlayType = overlayType,
+        distance = LocalDistance.current,
     ),
 )
 
@@ -56,72 +59,81 @@ private val FContext.palette: PaletteType
         ifError = { PaletteType.Error }
     )
 
-@Composable
-private fun FContext.calcTone(
-    overlayType: OverlayType,
-): Tone = findContrastedTone(
-    contrast = mood.contrast(
-        overlayType = overlayType,
-        distance = LocalDistance.current,
-    ),
-)
-
-
 private fun FContext.findContrastedTone(
     contrast: Contrast,
-): Tone {
+): FContext {
 
     val palette = palettes.palettes[palette]
 
-    val baseResult = this@findContrastedTone.tone.lighterOrDarkerWithError(
-        lighter = palettes.brightness.fold(
-            ifLight = { false },
-            ifDark = { true },
-        ),
+    val baseResult = tone.contrastWithError(
+        direction = toneDirection,
         palette = palette,
         ratio = contrast,
     )
 
     if (baseResult != null && baseResult.error < 1.0) {
-        return baseResult.tone
+        return copy(
+            tone = baseResult.tone,
+        )
     }
 
-    val oppositeResult = this@findContrastedTone.tone.lighterOrDarkerWithError(
-        lighter = palettes.brightness.fold(
-            ifLight = { true },
-            ifDark = { false },
-        ),
+    val oppositeDirection = toneDirection.opposite
+    val oppositeResult = tone.contrastWithError(
+        direction = oppositeDirection,
         palette = palette,
         ratio = contrast,
     )
 
     return when {
         baseResult != null && oppositeResult != null -> {
-            if (baseResult.error <= oppositeResult.error) baseResult.tone
-            else oppositeResult.tone
+            if (baseResult.error <= oppositeResult.error) {
+                copy(
+                    tone = baseResult.tone,
+                )
+            } else {
+                copy(
+                    tone = oppositeResult.tone,
+                    toneDirection = oppositeDirection,
+                )
+            }
         }
 
-        baseResult != null -> baseResult.tone
+        baseResult != null -> copy(
+            tone = baseResult.tone,
+        )
 
-        oppositeResult != null -> oppositeResult.tone
+        oppositeResult != null -> copy(
+            tone = oppositeResult.tone,
+            toneDirection = oppositeDirection,
+        )
 
-        else -> (this@findContrastedTone.tone > averageTone).foldBoolean(
-            ifTrue = { Tone.min },
-            ifFalse = { Tone.max },
+        else -> (tone > averageTone).foldBoolean(
+            ifTrue = {
+                copy(
+                    tone = Tone.min,
+                    toneDirection = ToneDirection.Lighter,
+                )
+            },
+            ifFalse = {
+                copy(
+                    tone = Tone.max,
+                    toneDirection = ToneDirection.Darker,
+                )
+            },
         )
     }
 }
 
 private val averageTone: Tone = (Tone.min + Tone.max) / 2
 
-private fun Tone.lighterOrDarkerWithError(
-    lighter: Boolean,
+private fun Tone.contrastWithError(
+    direction: ToneDirection,
     palette: TonalPalette,
     ratio: Contrast,
-): ToneWithError? = lighter
-    .foldBoolean(
-        ifTrue = { ContrastUtils.lighter(raw, ratio.contrast) },
-        ifFalse = { ContrastUtils.darker(raw, ratio.contrast) }
+): ToneWithError? = direction
+    .fold(
+        ifLighter = { ContrastUtils.lighter(raw, ratio.contrast) },
+        ifDarker = { ContrastUtils.darker(raw, ratio.contrast) },
     )
     ?.let(Tone.Companion::create)
     ?.let { tone ->
