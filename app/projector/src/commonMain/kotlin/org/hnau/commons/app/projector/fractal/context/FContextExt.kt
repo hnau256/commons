@@ -10,10 +10,8 @@ import org.hnau.commons.app.model.theme.color.Tone
 import org.hnau.commons.app.model.theme.fold
 import org.hnau.commons.app.model.theme.palette.PaletteType
 import org.hnau.commons.app.projector.fractal.distance.LocalDistance
-import org.hnau.commons.app.projector.fractal.utils.BaseWithDecay
-import org.hnau.commons.app.projector.fractal.utils.SaturationValues
-import org.hnau.commons.app.projector.fractal.utils.container
-import org.hnau.commons.app.projector.fractal.utils.content
+import org.hnau.commons.app.projector.fractal.utils.OverlayType
+import org.hnau.commons.app.projector.fractal.utils.contrast
 import org.hnau.commons.app.projector.fractal.utils.fold
 import org.hnau.commons.kotlin.foldBoolean
 import kotlin.math.absoluteValue
@@ -28,21 +26,21 @@ val FContext.color: Color
 
 @Composable
 fun FContext.overlay(
-    contrast: SaturationValues<BaseWithDecay<Contrast>>,
+    overlayType: OverlayType,
 ): FContext = copy(
     tone = calcTone(
-        contrast = contrast[mood.saturation],
+        overlayType = overlayType,
     ),
 )
 
 @Composable
 fun FContext.contentOverlay(): FContext = overlay(
-    contrast = Contrast.content,
+    overlayType = OverlayType.Content,
 )
 
 @Composable
 fun FContext.containerOverlay(): FContext = overlay(
-    contrast = Contrast.container,
+    overlayType = OverlayType.Container,
 )
 
 private val FContext.palette: PaletteType
@@ -60,9 +58,12 @@ private val FContext.palette: PaletteType
 
 @Composable
 private fun FContext.calcTone(
-    contrast: BaseWithDecay<Contrast>,
+    overlayType: OverlayType,
 ): Tone = findContrastedTone(
-    contrast = contrast[LocalDistance.current],
+    contrast = mood.contrast(
+        overlayType = overlayType,
+        distance = LocalDistance.current,
+    ),
 )
 
 

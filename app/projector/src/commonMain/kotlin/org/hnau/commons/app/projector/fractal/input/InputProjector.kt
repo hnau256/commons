@@ -6,22 +6,19 @@ import androidx.compose.runtime.getValue
 import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.app.model.input.InputStateHolder.Decoration
 import org.hnau.commons.app.model.input.fold
-import org.hnau.commons.app.model.theme.color.Contrast
 import org.hnau.commons.app.projector.fractal.SItem
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.context.FContext
 import org.hnau.commons.app.projector.fractal.utils.Mood
+import org.hnau.commons.app.projector.fractal.utils.OverlayType
 import org.hnau.commons.app.projector.fractal.utils.activate
-import org.hnau.commons.app.projector.fractal.utils.container
-import org.hnau.commons.app.projector.fractal.utils.content
 import org.hnau.commons.kotlin.coroutines.ActionOrElse
 import org.hnau.commons.kotlin.coroutines.CancelOrInProgress
 import org.hnau.commons.kotlin.coroutines.instant
 import org.hnau.commons.kotlin.coroutines.noAction
 import org.hnau.commons.kotlin.foldBoolean
 import org.hnau.commons.kotlin.foldNullable
-import org.hnau.commons.kotlin.ifNull
 
 class InputProjector(
     private val title: String,
@@ -105,16 +102,15 @@ class InputProjector(
                                 )
                             }
                         ),
-                        contrast = decoration
-                            ?.fold(
-                                ifSelected = { true },
-                                ifInProgress = { false },
-                            )
-                            .ifNull { false }
-                            .foldBoolean(
-                                ifTrue = { Contrast.content },
-                                ifFalse = { Contrast.container },
-                            ),
+                        overlayType = decoration.foldNullable(
+                            ifNull = { OverlayType.Container },
+                            ifNotNull = { decoration ->
+                                decoration.fold(
+                                    ifInProgress = { OverlayType.Container },
+                                    ifSelected = { OverlayType.Content },
+                                )
+                            },
+                        ),
                     ) {
                         SItem(
                             startAccessory = startAccessory,

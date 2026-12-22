@@ -1,7 +1,7 @@
 package org.hnau.commons.app.projector.fractal.utils
 
 import org.hnau.commons.app.model.theme.color.Contrast
-
+import org.hnau.commons.app.projector.fractal.distance.Distance
 
 fun BaseWithDecay.Companion.contrast(
     initial: Contrast,
@@ -12,31 +12,37 @@ fun BaseWithDecay.Companion.contrast(
     baseline = Contrast.min.contrast
 ).map(::Contrast)
 
-
-private val containerContrast: SaturationValues<BaseWithDecay<Contrast>> = SaturationValues(
-    neutral = BaseWithDecay.contrast(
-        initial = Contrast(1.1),
-        decay = 0.8,
+private val contrasts: OverlayTypeValues<SaturationValues<BaseWithDecay<Contrast>>> = OverlayTypeValues(
+    container = SaturationValues(
+        active = BaseWithDecay.contrast(
+            initial = Contrast(2.0),
+            decay = 0.8,
+        ),
+        neutral = BaseWithDecay.contrast(
+            initial = Contrast(1.1),
+            decay = 0.8,
+        ),
     ),
-    active = BaseWithDecay.contrast(
-        initial = Contrast(2.0),
-        decay = 0.8,
-    ),
-)
-
-val Contrast.Companion.container: SaturationValues<BaseWithDecay<Contrast>>
-    get() = containerContrast
-
-private val contentContrast: SaturationValues<BaseWithDecay<Contrast>> = SaturationValues(
-    neutral = BaseWithDecay.contrast(
-        initial = Contrast(7.0),
-        decay = 0.9,
-    ),
-    active = BaseWithDecay.contrast(
-        initial = Contrast(9.0),
-        decay = 0.9,
+    content = SaturationValues(
+        active = BaseWithDecay.contrast(
+            initial = Contrast(9.0),
+            decay = 0.9,
+        ),
+        neutral = BaseWithDecay.contrast(
+            initial = Contrast(7.0),
+            decay = 0.9,
+        ),
     ),
 )
 
-val Contrast.Companion.content: SaturationValues<BaseWithDecay<Contrast>>
-    get() = contentContrast
+fun Mood.contrast(
+    overlayType: OverlayType,
+    distance: Distance,
+): Contrast = contrasts[overlayType][saturation][distance]
+
+private val Mood.saturation: Saturation
+    get() = foldRaw(
+        ifActive = { Saturation.Active },
+        ifError = { Saturation.Active },
+        ifNeutral = { Saturation.Neutral },
+    )
