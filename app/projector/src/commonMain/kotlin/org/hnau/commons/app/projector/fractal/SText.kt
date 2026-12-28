@@ -14,6 +14,7 @@ import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.size.SizeType
 import org.hnau.commons.app.projector.fractal.size.units
+
 @Composable
 fun SText(
     text: String,
@@ -26,7 +27,9 @@ fun SText(
     minLines: Int = 1,
     autoSize: TextAutoSize? = null,
 ) {
-    LocalContentPaddingBox {
+    LocalContentPaddingBox(
+        modifier = modifier,
+    ) {
         FContext(
             update = { contentOverlay() }
         ) {
@@ -36,7 +39,6 @@ fun SText(
                 style = LocalDistance.current.units.textStyle[type].merge(
                     color = fContext.color,
                 ),
-                modifier = modifier,
                 onTextLayout = onTextLayout,
                 overflow = overflow,
                 softWrap = softWrap,
