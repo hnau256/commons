@@ -1,7 +1,6 @@
 package org.hnau.commons.app.projector.fractal
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,13 +26,11 @@ import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPadding
 import org.hnau.commons.app.projector.fractal.padding.LocalContentPaddingBox
 import org.hnau.commons.app.projector.fractal.size.units
-import org.hnau.commons.app.projector.fractal.table.utils.closeAt
 import org.hnau.commons.app.projector.fractal.utils.CornersShapeMinRadiusFactor
 import org.hnau.commons.app.projector.fractal.utils.FShape
 import org.hnau.commons.app.projector.fractal.utils.LocalShapeCorners
 import org.hnau.commons.app.projector.fractal.utils.OverlayType
-import org.hnau.commons.app.projector.uikit.line.LinePosition
-import org.hnau.commons.app.projector.uikit.line.weight
+import org.hnau.commons.app.projector.fractal.utils.ShapeCorners
 import org.hnau.commons.app.projector.utils.Orientation
 import org.hnau.commons.kotlin.map
 
@@ -61,14 +58,16 @@ fun STagged(
                 tableCorners = outCorners,
                 cornerRadii = outCornerRadii,
             )
-            val inShape: FShape = outCorners
-                .closeAt(
-                    orientation = Orientation.Horizontal,
-                    position = LinePosition(
-                        isFirst = false,
-                        isLast = true,
-                    ),
-                )
+            val inShape: FShape = ShapeCorners
+                .Provider {
+                    val out = outCorners.getTableCorners()
+                    ShapeCorners(
+                        startTopIsOpened = true,
+                        startBottomIsOpened = true,
+                        endTopIsOpened = out.endTopIsOpened,
+                        endBottomIsOpened = out.endBottomIsOpened,
+                    )
+                }
                 .let { inCorners ->
                     FShape(
                         tableCorners = inCorners,
