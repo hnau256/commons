@@ -1,8 +1,11 @@
 package org.hnau.commons.app.test.app.projector
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.RocketLaunch
@@ -11,6 +14,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.dp
 import arrow.core.nonEmptyListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -18,17 +24,21 @@ import kotlinx.coroutines.flow.StateFlow
 import org.hnau.commons.app.projector.fractal.SActions
 import org.hnau.commons.app.projector.fractal.SButton
 import org.hnau.commons.app.projector.fractal.SContentWithActions
+import org.hnau.commons.app.projector.fractal.SIcon
 import org.hnau.commons.app.projector.fractal.SLine
 import org.hnau.commons.app.projector.fractal.SMainWithAdditional
 import org.hnau.commons.app.projector.fractal.SPanel
 import org.hnau.commons.app.projector.fractal.SScreen
 import org.hnau.commons.app.projector.fractal.STabs
+import org.hnau.commons.app.projector.fractal.STagged
 import org.hnau.commons.app.projector.fractal.SText
 import org.hnau.commons.app.projector.fractal.context.FContext
+import org.hnau.commons.app.projector.fractal.distance.DistanceOffset
 import org.hnau.commons.app.projector.fractal.table.STable
 import org.hnau.commons.app.projector.fractal.table.STableHeader
 import org.hnau.commons.app.projector.fractal.table.Subtable
 import org.hnau.commons.app.projector.fractal.utils.Mood
+import org.hnau.commons.app.projector.fractal.utils.activate
 import org.hnau.commons.app.projector.uikit.bubble.Bubble
 import org.hnau.commons.app.projector.uikit.bubble.BubblesShower
 import org.hnau.commons.app.projector.uikit.line.weight
@@ -114,7 +124,30 @@ internal class ActionProjector(
             SContentWithActions(
                 content = {
                     SMainWithAdditional(
-                        main = { Box {} },
+                        main = {
+                            Box {
+                                FContext(
+                                    update = {
+                                        copy(
+                                            mood = mood.activate(),
+                                        )
+                                    }
+                                ) {
+                                    STagged(
+                                        tag = {
+                                            SIcon(
+                                                Drawable.Painter(
+                                                    rememberVectorPainter(
+                                                        Icons.Default.Construction,
+                                                    )
+                                                )
+                                            )
+                                        },
+                                        value = { SText("VALUE") },
+                                    )
+                                }
+                            }
+                        },
                         additional = {
                             SLine(
                                 orientation = Orientation.Vertical,
