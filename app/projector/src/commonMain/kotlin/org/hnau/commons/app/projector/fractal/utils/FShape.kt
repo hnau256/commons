@@ -28,7 +28,7 @@ fun rememberFShape(
     )
 }
 
-private class FShape(
+class FShape(
     private val tableCorners: ShapeCorners.Provider,
     private val cornerRadii: ClosedRange<Dp>,
 ) : Shape {

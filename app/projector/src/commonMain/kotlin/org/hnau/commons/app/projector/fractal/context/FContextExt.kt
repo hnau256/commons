@@ -7,7 +7,6 @@ import org.hnau.commons.app.model.color.dynamic.hct.HctSolver
 import org.hnau.commons.app.model.color.dynamic.palettes.TonalPalette
 import org.hnau.commons.app.model.theme.color.Contrast
 import org.hnau.commons.app.model.theme.color.Tone
-import org.hnau.commons.app.model.theme.fold
 import org.hnau.commons.app.model.theme.palette.PaletteType
 import org.hnau.commons.app.projector.fractal.distance.LocalDistance
 import org.hnau.commons.app.projector.fractal.utils.OverlayType
