@@ -1,13 +1,18 @@
 package org.hnau.commons.app.projector.fractal
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -44,7 +49,7 @@ fun STagged(
         val borderWidth = LocalDistance.current.units.borderWidth
         DistanceOffset {
             val units = LocalDistance.current.units
-            val padding = units.paddingValues.horizontal.medium
+            val padding = units.paddingValues.horizontal.small
             var tagPosition: LayoutCoordinates? = null
             val tagBackgroundFContext = LocalFContext.current.overlay(
                 OverlayType.Container
@@ -83,7 +88,7 @@ fun STagged(
                         layoutDirection = layoutDirection,
                         density = density,
                     )
-                    val inOutline = outShape.createOutline(
+                    val inOutline = inShape.createOutline(
                         size = Size(
                             size.width - tagPosition.size.width - borderWidthPx,
                             size.height - borderWidthPx * 2,
@@ -91,9 +96,27 @@ fun STagged(
                         layoutDirection = layoutDirection,
                         density = density,
                     )
-                    val outline = outOutline // TODO - inOutline at position (tagPosition.size.width, borderWidthPx)
-                    drawOutline(
-                        outline = outline,
+                    val outPath = Path().apply {
+                        addOutline(outOutline)
+                    }
+                    val inPath = Path().apply {
+                        addOutline(inOutline)
+                        translate(
+                            Offset(
+                                x = tagPosition.size.width.toFloat(),
+                                y = borderWidthPx.toFloat(),
+                            )
+                        )
+                    }
+                    val outline = Path().apply {
+                        op(
+                            path1 = outPath,
+                            path2 = inPath,
+                            operation = PathOperation.Difference,
+                        )
+                    }
+                    drawPath(
+                        path = outline,
                         color = tagBackgroundColor,
                     )
                 },
@@ -103,9 +126,9 @@ fun STagged(
                 ) {
                     Box(
                         modifier = Modifier.onGloballyPositioned { coordinates ->
-                            tagPosition = coordinates.parentLayoutCoordinates
+                            tagPosition = coordinates
                         },
-                        propagateMinConstraints = true,
+                        contentAlignment = Alignment.Center,
                     ) {
                         CompositionLocalProvider(
                             value = LocalFContext provides tagBackgroundFContext,
@@ -114,12 +137,12 @@ fun STagged(
                         }
                     }
                     Box(
-                        modifier = Modifier.weight(1f).padding(
+                        modifier = Modifier.padding(
                             end = borderWidth,
                             top = borderWidth,
                             bottom = borderWidth,
                         ),
-                        propagateMinConstraints = true,
+                        contentAlignment = Alignment.Center,
                     ) {
                         value()
                     }
