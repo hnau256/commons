@@ -4,6 +4,7 @@ inline fun <T> T?.ifNull(
     ifNull: () -> T,
 ): T = this ?: ifNull()
 
+@Deprecated("Use exhaustive when or fold* instead")
 inline fun <reified O> Any?.castOrElse(
     elseAction: () -> O,
 ): O = when (this) {
@@ -13,8 +14,10 @@ inline fun <reified O> Any?.castOrElse(
 
 operator fun <R> ((Unit) -> R).invoke(): R = invoke(Unit)
 
+@Deprecated("Use exhaustive when or fold* instead")
 inline fun <reified O> Any?.castOrNull(): O? = this as? O
 
+@Deprecated("Use exhaustive when or fold* instead")
 inline fun <reified O> Any?.castOrThrow(): O = this as O
 
 @Suppress("NOTHING_TO_INLINE")
