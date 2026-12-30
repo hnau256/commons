@@ -102,7 +102,7 @@ data class Account(val amount: Int) {
 ### Ветвление
 В when, перебирающем варианты значений, нельзя использовать else: все варианты нужно перечислить явно (Exhaustive when). Если несколько (пусть даже много) вариантов ведут к какому-то fallback результату, нужно их явно перечислить. else допустим только в when, не связанных с перебором значений. Это нужно для того, чтобы при добавлении нового варианта компилятор явно подсветил это и заставил обработать.
 
-Использование as, as?, is (вне when) запрещено: это тоже неявный отказ от обработки всех возможных вариантов.
+Использование as, as?, is (вне when), filterIsInstance запрещено: это тоже неявный отказ от обработки всех возможных вариантов.
 
 Выражения внутри веток if/else обязательно должны быть обёрнуты в фигурные скобки.
 
@@ -235,6 +235,97 @@ val user: Editable<User> = editable {
 ## org.hnau.commons
 
 Данные правила обязательны для org.hnau.* проектов (в них библиотеки org.hnau.commons.* уже подключены). org.hnau.commons.* тянут с собой Arrow-KT, так что и Arrow-KT правила тоже обязательны.
+
+### Плагины и Gradle-инфраструктура
+
+В проектах `org.hnau.*` почти вся Gradle-обвязка настраивается автоматически плагинами `org.hnau.plugin.*`. В `build.gradle.kts` модуля обычно указывается только набор hnau-плагинов и зависимости, специфичные именно для модуля. Не нужно вручную прописывать `include`, `repositories`, базовые Kotlin/Android/Compose-плагины, версии стандартных библиотек, `compilerOptions`, JVM target и KSP-зависимости генераторов.
+
+**`settings.gradle.kts`.** Подключается settings-плагин:
+```kotlin
+pluginManagement {
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id("org.hnau.plugin.settings") version "1.34.9"
+}
+```
+Он сам:
+- настраивает репозитории (`google()`, `mavenCentral()`, `mavenLocal()`);
+- создаёт version catalog `hnau` с алиасами плагинов (`hnau.plugins.*`, в том числе `hnau.plugins.ksp`, `hnau.plugins.kotlin.serialization`, `hnau.plugins.hnau.*`) и стандартных библиотек (`hnau.commons.*`, `hnau.kotlinx.*`, `hnau.ktor.*`, `hnau.kotlinpoet.*`, `hnau.ksp.api`, `hnau.kermit` и т.п.);
+- рекурсивно находит все каталоги с `build.gradle.kts` и включает их в проект — `include(...)` для модулей писать не нужно;
+- поддерживает общий блок `hnau { publish { ... } }` в `settings.gradle.kts` для параметров публикации, которые применяются ко всем библиотечным модулям.
+
+Собственные внешние зависимости, которых нет в `hnau`-каталоге, можно по-прежнему объявлять в `gradle/libs.versions.toml` и подключать через `libs.*`. Дублировать в нём стандартные библиотеки и версии плагинов не нужно.
+
+**Плагины модуля.** В `plugins {}` подключаются алиасы из каталога `hnau.plugins.*` без версии. Один из hnau-плагинов выбирает тип модуля и сам применяет нужный Kotlin/Android/Compose-плагин и его настройки:
+
+- `hnau.plugins.hnau.jvm` — JVM-библиотека (Kotlin JVM, JVM 17). Для запускаемого JVM-приложения дополнительно подключается стандартный `application`.
+- `hnau.plugins.hnau.jvmAndroidApp` — Android-приложение (сам применяет Android application, Kotlin Compose и Android/Compose-зависимости; настраивает версию по `version.properties`).
+- `hnau.plugins.hnau.kmp` — чистый KMP-модуль (Kotlin Multiplatform; таргеты JVM, `linuxX64`, `wasmJs`).
+- `hnau.plugins.hnau.kmpAndroid` — KMP-библиотека с Android-таргетом (применяет Android Multiplatform Library, настраивает namespace, `compileSdk`, `minSdk` и Android-зависимости).
+- `hnau.plugins.hnau.kmpAndroidWithCompose` — KMP + Android + Compose Multiplatform (применяет Compose и Kotlin Compose compiler, настраивает desktop-таргет, Compose-зависимости и stability config).
+- `hnau.plugins.hnau.plugins` — модуль Gradle-плагина (`kotlin-jvm` + `java-gradle-plugin`, Gradle API и библиотеки для разработки плагинов).
+
+`hnau.plugins.ksp` и `hnau.plugins.kotlin.serialization` подключаются дополнительно, только если модулю действительно нужны KSP-генерация или `kotlinx.serialization`.
+
+**Что настраивается само.**
+- Автоматически применяется базовый Kotlin-плагин выбранного типа модуля (JVM/KMP) и нужные Android/Compose-плагины.
+- Добавляются базовые зависимости: `commons-kotlin`, Arrow (`core`, `core-serialization`, `fx-coroutines`, `optics`), `kotlinx-coroutines-core`, `kotlinx-datetime`, Kermit, BigNum, `kotlin-test` в тесты. Если подключён `hnau.plugins.kotlin.serialization`, сам добавляется `kotlinx-serialization-core`.
+- Задаются JVM target 17, opt-in для `ExperimentalTime`, `ExperimentalUuidApi`, `ExperimentalContracts`, `ExperimentalSerializationApi`, флаг `-Xcontext-parameters`, JUnit Platform для тестов.
+- Для KMP-модулей `commonMain`-генерация KSP и каталог `build/generated/ksp/metadata/commonMain/kotlin` подключаются автоматически, а задачи остальных таргетов/Dokka зависят от `kspCommonMainKotlinMetadata`.
+- При наличии `hnau { publish { ... } }` библиотечные модули автоматически получают публикацию (Maven Central, подпись, Dokka, координаты из имени проекта и пути модуля). Приложение и модули из `exclude` от публикации отключаются автоматически — `maven-publish` вручную настраивать не нужно.
+
+**KSP и кодогенераторы `/gen`.** Если в модуле подключён `hnau.plugins.ksp`, hnau-плагин сам:
+- добавляет в зависимости аннотации всех генераторов (`commons-gen-{pipe,loggable,sealup,enumvalues,fold}-annotations`);
+- подключает все процессоры (`commons-gen-{pipe,loggable,sealup,enumvalues,fold}-processor`) в KSP-конфигурацию (`ksp` для JVM, `kspCommonMainMetadata` для KMP);
+- подключает Arrow optics processor.
+
+Поэтому для использования `@Fold`, `@EnumValues`, `@Pipe`, `@SealUp`, `@Loggable` достаточно применить плагин `hnau.plugins.ksp` — не нужно добавлять в `build.gradle.kts` зависимости `ksp("org.hnau.commons:commons-gen-...")` и `implementation("org.hnau.commons:commons-gen-...-annotations")`. Без KSP-плагина процессоры (включая Arrow optics) не подключаются. В самом репозитории `commons` собственные генераторы для модулей `commons` пропускаются, чтобы не создавать цикл зависимостей; в проектах-потребителях они подключаются всегда.
+
+**Типичный KMP-модуль:**
+```kotlin
+plugins {
+    id(hnau.plugins.kotlin.serialization.get().pluginId)
+    id(hnau.plugins.ksp.get().pluginId)
+    id(hnau.plugins.hnau.kmpAndroid.get().pluginId)
+}
+
+kotlin {
+    sourceSets {
+        commonMain {
+            dependencies {
+                api(hnau.commons.app.model)
+                api(project(":data"))
+                implementation(hnau.kotlinx.serialization.json)
+            }
+        }
+    }
+}
+```
+
+**Типичный JVM-модуль:**
+```kotlin
+plugins {
+    application
+    id(hnau.plugins.ksp.get().pluginId)
+    id(hnau.plugins.hnau.jvm.get().pluginId)
+}
+
+application {
+    mainClass = "org.hnau.example.app.MainKt"
+}
+
+dependencies {
+    implementation(hnau.ktor.server.core)
+    implementation(project(":dto"))
+}
+```
 
 ### Управление потоком
 Для управления потоком выполнения можно использовать только if. else запрещён.
@@ -387,5 +478,238 @@ userOrNull.flatMapWithScope(scope = scope) { scope, userOrNull ->
         ifNull = { 0.toMutableStateFlowAsInitial() },
         ifNotNull = User::amount,
     )
+}
+```
+
+## Кодогенераторы `/gen`
+
+Генераторы подключаются через KSP. Аннотации лежат в `org.hnau.commons.gen.<генератор>.annotations`. Сгенерированные файлы находятся в `build/generated/ksp` и не редактируются вручную: изменяется исходная декларация или аннотация.
+
+### @Fold
+
+**Когда.** Для ветвления по `enum`, `sealed class` или `sealed interface` и для получения метаданных о вариантах. В `org.hnau.*` вместо ручного `when` по подтипам используется `fold`, поэтому `@Fold` заменяет ручной fold-экстеншен и гарантирует, что при добавлении варианта компилятор потребует обработать его.
+
+**Что генерируется.** В том же пакете файл `<Имя>_Fold.kt`:
+- `fold(...)` — лямбда на каждый вариант;
+- `foldRaw(...)` — лямбда, принимающая вариант целиком;
+- опционально `ordinal`, `name` и `nonEmptyEntries`.
+
+Поведение `fold`:
+- `enum` — лямбда на каждый entry без аргументов; `foldRaw` передаёт сам entry;
+- `sealed` `data object`/`object` — без аргументов;
+- `sealed` `data class` — деструктуризация публичных свойств primary-конструктора: `ifVariant = { first, second -> ... }`;
+- `sealed class` без `data` — одним аргументом передаётся сам вариант.
+
+Обычно используется `fold`. `foldRaw` нужен, когда требуется сам объект варианта, например для реализации обёрток поверх сгенерированного типа. Для generic sealed-типов параметры типа сохраняются в сгенерированных функциях.
+
+**Опции.**
+- `nonEmptyEntries = true` — только для `enum`, требует `companion object`. Генерирует кэшированное свойство `Enum.nonEmptyEntries: NonEmptyList<Enum>`. Используется вместо повторного `entries.toNonEmptyListOrThrow()` и когда по правилам нужен непустой список вариантов.
+- `ordinal = true` — только для `sealed` (`enum` уже имеет `ordinal`). Генерирует `val Type.ordinal: Int`, равный позиции варианта в объявлении. Удобно для стабильного ключа (`StateContent(contentKey = State::ordinal)`, ключи стеков, сравнение). Порядок вариантов после этого является частью контракта: переставлять их нельзя, если `ordinal` уже используется как ключ или сохраняется.
+- `name = true` — только для `sealed` (`enum` уже имеет `name`). Генерирует `val Type.name: String` с именем варианта. Нужен, когда требуется строковый идентификатор варианта.
+
+```kotlin
+@Fold(
+    nonEmptyEntries = true,
+)
+@EnumValues
+@Serializable
+enum class TransactionType {
+    Entry,
+    Transfer,
+    ;
+
+    companion object
+}
+
+@Fold(
+    ordinal = true,
+)
+sealed interface State {
+    data object Waiting : State
+    data class Error(val message: String) : State
+}
+
+val text = state.fold(
+    ifWaiting = { "Waiting" },
+    ifError = { message -> message },
+)
+```
+
+### @EnumValues
+
+**Когда.** Нужно сопоставить каждому значению `enum` значение некоторого типа `T`: состояния вкладок, проекторы, сообщения, префиксы, колонки, результаты расчёта по направлениям. `XxxValues<T>` типобезопасно заменяет `Map<Enum, T>` и ручной `when`/`get`: при добавлении нового entry компилятор потребует заполнить его во всех местах создания контейнера.
+
+**Что генерируется.** В том же пакете класс `XxxValues<out T>` (имя меняется через `valuesClassName`):
+- свойство на каждый entry; имя — имя entry с маленькой первой буквой (`AnalyticsTab.Accounts` → `accounts`);
+- `operator fun get(enum): T` — доступ по entry;
+- `map(transform)` — преобразование всех значений, в том числе с передачей entry в лямбду;
+- `combineWith(other, combine)` — попарное объединение двух контейнеров;
+- `companion object { create(createValue: (Enum) -> T): XxxValues<T> }` — создание из функции;
+- `copy(enum, transform)` — иммутабельная замена одного значения.
+
+Видимость контейнера соответствует видимости `enum`. `serializable = true` добавляет `@Serializable` к контейнеру — нужно, если он хранится в сериализуемом `Skeleton`/состоянии.
+
+```kotlin
+val tabs: AnalyticsTabValues<AnalyticsTabProjector> = AnalyticsTabValues(
+    accounts = accountsProjector,
+    graph = graphProjector,
+)
+
+val selected = tabs[selectedTab]
+val updated = tabs.copy(selectedTab) { projector -> createProjector(projector) }
+
+val byDirection = AmountDirectionValues.create { direction ->
+    valuesByDirection[direction]
+}
+```
+
+### @Pipe
+
+**Когда.** Для интерфейсов зависимостей компонентов (Model, Projector и т.п.), чтобы не писать реализации зависимостей и не протаскивать вручную общие зависимости через всю иерархию.
+
+**Как работает.** Интерфейс должен быть `interface` без параметров типа:
+- свойства (`val`) — зависимости текущего уровня;
+- функции — фабрики зависимостей дочерних компонентов, возвращающие их тип зависимостей.
+
+Генератор находит реализации дочерних `@Pipe`-интерфейсов и сам собирает их конструкторы. Требуемая зависимость ищется по типу среди параметров фабричного метода и свойств родительского интерфейса; если её нигде нет, она поднимается в приватное поле родительской реализации и так до корня. Из-за сопоставления по типу два свойства (или два параметра одного фабричного метода) не могут иметь одинаковый тип — для этого используются отдельные типы/value class. Non-null зависимость может удовлетворить nullable-требование.
+
+**Режимы.**
+- `@Pipe` — базовый режим для промежуточных уровней. Генерирует реализацию `XxxDependenciesImpl`, которую используют родительские сгенерированные реализации. Вручную её создавать не нужно.
+- `@Pipe(fromArguments = true)` + `companion object` — дополнительно генерирует `Dependencies.Companion.impl(...)` (или свойство `impl` без аргументов). Используется для явного создания зависимостей на входе приложения, в тестах и на границах компонентов, где зависимости собираются из известных аргументов.
+- `@Pipe(fromInputs = true)` — генерирует публичный `XxxDependenciesInputs` со всеми зависимостями (включая поднятые из дочерних компонентов) и `toXxxDependencies()`. Используется для корневых компонентов: `Dependencies` может оставаться `internal`, а внешний код (composition root) передаёт `Inputs` в конструктор. Companion не нужен; все типы входов должны быть публичными.
+
+`Dependencies.impl(...)`/`Inputs` создаются только в composition root или тестах. Дочерние зависимости всегда создаются через `dependencies.child(...)`.
+
+```kotlin
+class AmountModel(
+    private val scope: CoroutineScope,
+    private val skeleton: Skeleton,
+    dependencies: Dependencies,
+) {
+
+    @Pipe
+    interface Dependencies {
+        val budgetRepository: BudgetRepository
+    }
+}
+
+class RootModel(
+    scope: CoroutineScope,
+    inputs: RootModelDependenciesInputs,
+    skeleton: Skeleton,
+) {
+
+    private val dependencies: Dependencies = inputs.toRootModelDependencies()
+
+    @Pipe(fromInputs = true)
+    internal interface Dependencies {
+        fun loadBudgets(): LoadBudgetsModel.Dependencies
+    }
+}
+
+@Pipe(fromArguments = true)
+interface Dependencies {
+    val dbAccessor: DBAccessor
+
+    companion object
+}
+
+val dependencies = Foo.Dependencies.impl(dbAccessor = dbAccessor)
+```
+
+### @SealUp
+
+**Когда.** Есть открытый интерфейс и фиксированный набор внешних классов, которые его реализуют, а нужно получить закрытую sealed-иерархию: состояния экранов/стеков, моделей, проекторов, скелетонов. В отличие от `@Fold`, где варианты уже объявлены подтипами `sealed`-иерархии, `@SealUp` сам создаёт sealed-интерфейс, обёртки над классами-вариантами, делегирование и фабрики.
+
+**Что генерируется.** В том же пакете:
+- `sealed interface <sealedInterfaceName> : <ИсходныйИнтерфейс>`; при `ordinal = true` дополнительно `Comparable` и свойство `ordinal`;
+- вложенные `data class`-обёртки с полем `wrappedValuePropertyName` для переданного типа и `data object` для вариантов `Unit::class`/`Nothing::class`;
+- обёртки реализуют члены исходного интерфейса делегированием к обёрнутому значению (сохраняются `@Composable`, аннотации, видимость, mutability);
+- `fold(...)` по сгенерированным вариантам (по умолчанию);
+- фабрики на `Companion` исходного интерфейса (по умолчанию): `<variant>(value)` и перегрузки для публичных конструкторов обёрнутого класса, включая варианты с default-аргументами;
+- при `serializable = true` — `@Serializable` на sealed-интерфейсе и обёртках и `@SerialName(serialName)` у вариантов.
+
+**Опции.**
+- `variants = [Variant(type = X::class, identifier = "x"), ...]` — обязательный список вариантов. `identifier` по умолчанию — относительное имя класса с маленькой первой буквой (`wrapperClassName` — капитализированный `identifier`, `serialName` — `identifier`). Для стабильного сериализованного/внешнего контракта `identifier`/`serialName` лучше задавать явно.
+- `wrappedValuePropertyName` — имя поля обёртки, по умолчанию — имя интерфейса с маленькой буквы; обычно задаётся `"model"`, `"projector"`, `"skeleton"`.
+- `sealedInterfaceName` — имя сгенерированного sealed-интерфейса. По умолчанию для вложенного интерфейса склеивается путь (`OuterInner`), для верхнеуровневого добавляется суффикс `Sealed`. Обычно задаётся явно.
+- `ordinal = true` (по умолчанию) — генерирует `ordinal` и `Comparable`; порядок в `variants` задаёт ordinal и является частью контракта при использовании как ключа/порядка. Можно отключить, если упорядочивание не нужно.
+- `serializable = true` — для иерархий, попадающих в `Skeleton`/сериализуемое состояние; обёрнутые значения тоже должны быть сериализуемыми.
+- `fold = true` (по умолчанию) — генерировать fold-экстеншен.
+- `factoryMethods = true` (по умолчанию) — генерировать фабрики на `Companion`; для этого у исходного интерфейса должен быть `companion object`. `false` позволяет обойтись без companion.
+
+Вариант без полезной нагрузки объявляется как `Variant(type = Unit::class, identifier = "categories")` (или `Nothing::class`) и превращается в `data object`. Такой вариант нечего делегировать, поэтому у исходного интерфейса не должно быть свойств/методов (только `companion object`).
+
+`fold` передаёт в лямбду обёрнутое значение для классовых вариантов и не принимает аргументов для `Unit`/`Nothing`-вариантов и вариантов-объектов.
+
+```kotlin
+@SealUp(
+    variants = [
+        Variant(type = LLMConnectionProjector.Tab::class),
+        Variant(type = MainCircleUserPromptProjector.Tab::class),
+    ],
+)
+interface Tab {
+
+    val isSuccess: StateFlow<Boolean>
+
+    @Composable
+    fun Content()
+
+    companion object
+}
+
+// Использование:
+val tab: SettingsMainProjectorTab = Tab.llmConnectionProjectorTab(
+    LLMConnectionProjector.Tab(
+        model = model,
+        dependencies = dependencies,
+    ),
+)
+val isSuccess = tab.fold(
+    ifLlmConnectionProjectorTab = { tab -> tab.isSuccess },
+    ifMainCircleUserPromptProjectorTab = { tab -> tab.isSuccess },
+)
+
+@SealUp(
+    variants = [
+        Variant(
+            type = BudgetModel.Skeleton::class,
+            identifier = "budget",
+        ),
+        Variant(
+            type = Unit::class,
+            identifier = "categories",
+        ),
+    ],
+    wrappedValuePropertyName = "skeleton",
+    serializable = true,
+)
+interface ElementSkeleton {
+    companion object
+}
+```
+
+Остальные параметры `@SealUp` и `Variant` нужны только для переопределения значений по умолчанию: например, `serializable = true` для `Skeleton`, явные `identifier`/`serialName` для стабильного контракта сериализации или `wrappedValuePropertyName = "projector"`, если стандартное имя свойства обёртки не подходит.
+
+Для `serializable = true` сериализуемые варианты должны иметь `@Serializable`, а `serialName` варианта задаёт имя дискриминатора в JSON/CBOR.
+
+### @Loggable
+
+**Когда.** Классу нужен Kermit-логгер. Генератор создаёт расширение `logger: co.touchlab.kermit.Logger` с ленивой инициализацией (`Logger.withTag(tag)`) — не нужно вручную заводить поле логгера и дублировать тег.
+
+**Что генерируется.** В том же пакете файл `<ИмяКласса>Logger.kt`:
+- если у класса есть `companion object` — `val Class.Companion.logger`, доступное внутри класса как `logger`;
+- если companion нет — `val Class.logger` на экземпляре (`instance.logger`).
+
+`tag` по умолчанию — простые имена класса вместе с вложенностью без пакета (`AsyncRegistry`, `OuterInner`). Можно задать явно: `@Loggable(tag = "MyTag")`. Аннотация применима только к классам с видимостью `public`/`internal`.
+
+```kotlin
+@Loggable
+internal class AsyncRegistry(...) {
+
+    fun fail(error: Throwable) {
+        logger.e(error) { "Async failed" }
+    }
 }
 ```
